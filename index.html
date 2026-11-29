@@ -453,6 +453,9 @@ body.lp .ilogo img { width: min(420px, 56vw); }
 #victory.linger .vwho { transition: transform 2.4s ease-out, filter 2.4s; transform: scale(.82); }
 #victory.linger .vrays { opacity: .4; transition: opacity 2.4s; }
 #victory.out > div { opacity: 0 !important; transition: opacity .5s !important; }
+#victory.lose .vrays { display: none; }
+#victory.lose .vwho { background: linear-gradient(180deg, #e8e8ec, #8a8f9a 60%, #3a3d44); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#victory.lose .vpow { color: #a9adb6; }
 #screen-result.fadein { animation: rfade 1s ease-out both; }
 @keyframes rfade { from { opacity: 0; } }
 .roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
@@ -1176,7 +1179,7 @@ body.lp #tutHint { top: 92px; width: min(420px, 56%); padding: 5px 8px 5px 5px; 
       <div class="res-pow" id="resPow"></div>
       <div class="rstats" id="resStats"></div>
       <div id="resNet"></div>
-      <div class="res-btns"><button class="gbtn primary" id="again" type="button">再戦</button><button class="gbtn" id="toSelect" type="button">キャラ選択へ</button><button class="gbtn" id="toTitle" type="button">タイトルへ</button></div>
+      <div class="res-btns"><button class="gbtn primary" id="again" type="button">再戦</button><button class="gbtn" id="toSelect" type="button">ヒラタ選択へ</button><button class="gbtn" id="toTitle" type="button">タイトルへ</button></div>
     </div>
   </section>
 
@@ -1811,7 +1814,7 @@ const TIER = {
   m:   { stop: 200, sh: 0.7, fl: 0.3, fov: 0.03 },
   l:   { stop: 260, sh: 1.0, fl: 0.4, fov: 0.06, rumble: 0.4 },
   fin: { stop: 420, sh: 1.4, fl: 0.5, fov: 0.10, rumble: 0.8, impact: 'wi', tsuke: 1 },
-  ko:  { stop: 800, sh: 2.0, fl: 0.6, fov: 0.14, rumble: 1.2, impact: 'wi', tsuke: 2 },
+  ko:  { stop: 1100, sh: 2.0, fl: 0.6, fov: 0.14, rumble: 1.2, impact: 'wi', tsuke: 2 },
 };
 // 画面の揺れ・点滅を弱める（設定、または端末の「視差効果を減らす」）
 let FX_LOW = REDUCED; try { if (localStorage.getItem('kdt-fxlow') === '1') FX_LOW = true; } catch (e) { }
@@ -1821,11 +1824,18 @@ let koPending = false;                // とどめが入った：次のヒット
 let komaN = 0, komaAcc = 0, komaF = 0; // コマ打ち（虫の動きだけ n フレームに1回更新。粒子・カメラは毎フレーム）
 let camBaseFov = 40;
 const fovP = { k: 0, t: 9 }, fovZ = { from: 1, to: 1, t: 0, dur: 0 };
+let koSlow = 0;   // とどめのスローモーション（新しいヒットストップや試合開始で打ち切る）
 async function hitStop(ms) {
+  const ko = koPending; koSlow++;
   if (koPending) { koPending = false; ms = Math.max(ms, TIER.ko.stop); koFx(); }   // 撃破ストップ
   const v = lastHitTo != null && beetles[lastHitTo], a = v && beetles[1 - lastHitTo];
   trem = v ? { v, a, t: 0, dur: Math.max(0.05, ms / 1000), amp: Math.min(0.07, 0.01 + ms * 0.00007) * v.s, air: v.pose.lift > 0.15 * v.s } : null;
   timeScale = 0.02; await sleep(ms); timeScale = 1; trem = null; lastHitTo = null;
+  if (ko) {   // 止まったあと、スローで動き出して1.6秒かけて元の速さへ
+    const my = ++koSlow, s0 = FX_LOW ? 0.6 : 0.3, t0 = performance.now(), D = 1600; timeScale = s0;
+    const st = () => { if (koSlow !== my) return; const k = Math.min(1, (performance.now() - t0) / D); timeScale = s0 + (1 - s0) * k * k; if (k < 1) requestAnimationFrame(st); };
+    requestAnimationFrame(st);
+  }
 }
 function shake(a) { shakeAmt = Math.max(shakeAmt, FX_LOW ? a * 0.3 : a); }
 function rumble(a, delay = 0) { const go = () => { lowAmt = Math.max(lowAmt, FX_LOW ? a * 0.3 : a); }; if (delay > 0) setTimeout(go, delay); else go(); }   // 震源から遅れて届く重い揺れ
@@ -6565,7 +6575,7 @@ const BGM = (() => {
     if (on && duckK < 1 && cur && cur !== want && tr[cur] && !tr[cur].a.paused) return;
     for (const k in tr) if (k !== want || !on) { if (!tr[k].a.paused) fade(tr[k], 0, 700); }
     if (want !== 'victory' || !on) vicStop(700);
-    if (!on) { cur = null; return; }
+    if (!on || want === 'none') { cur = null; return; }   // none：無音
     if (want === 'victory') { cur = want; vicStart(); return; }
     const t = tr[want];
     if (cur !== want) { if (want !== 'world') t.a.currentTime = 0; cur = want; }
@@ -6614,7 +6624,7 @@ const SE = (() => {
   const ok = () => ctx && on && ctx.state === 'running';
   const R = (a, b) => a + Math.random() * (b - a);
   // 音源（Lumina SFX で書き出し。ピーク -1dBFS にそろえてある）
-  const SMP_NAMES = ['hit-a', 'hit-b', 'hit-c', 'hit-heavy', 'guard', 'special', 'grip', 'strain', 'creak', 'clamp', 'crack', 'thud-a', 'thud-b', 'step', 'land', 'whoosh-a', 'whoosh-b', 'charge', 'cutin', 'tick', 'kiai', 'shatter', 'gong'];
+  const SMP_NAMES = ['hit-a', 'hit-b', 'hit-c', 'hit-heavy', 'guard', 'special', 'grip', 'strain', 'creak', 'clamp', 'crack', 'thud-a', 'thud-b', 'step', 'land', 'whoosh-a', 'whoosh-b', 'charge', 'cutin', 'lose', 'tick', 'kiai', 'shatter', 'gong'];
   const buf = {};
   function loadSmp() {
     SMP_NAMES.forEach(n => fetch(`audio/se/${n}.wav`).then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej))).then(b => { buf[n] = b; }).catch(() => { }));
@@ -6692,6 +6702,7 @@ const SE = (() => {
       tone(t, 'sine', R(2550, 2700), null, 0.22 * p, 0.05, fbus, 0.001);
       tone(t, 'sine', 420, 300, 0.12 * p, 0.04, master, 0.001);
     },
+    lose() { if (!ok()) return; if (smp('lose', 0.95, 1, 0, fbus)) return; this.gong(); },   // 敗北の「ガーン…」
     cutin() { if (!ok()) return; if (smp('cutin', 0.85, 1, 0, fbus)) return; this.charge(); },   // 必殺のカットイン「シャキン！」
     charge() { if (!ok()) return; if (smp('charge', 0.6, R(0.98, 1.03), 0, fbus)) return; const t = ctx.currentTime; noise(t, 'bandpass', 300, 3, 0.25, 0.5, 3200); tone(t, 'sawtooth', 110, 440, 0.08, 0.5); },
     tick(k = 0) { if (!ok()) return; if (smp('tick', 0.35, 1 + k * 0.06)) return; tone(ctx.currentTime, 'square', 1500 + k * 140, null, 0.05, 0.03); },
@@ -6770,7 +6781,7 @@ async function startMatch(rematch) {
 }
 async function startMatchBody(rematch, my) {
   if (input) input.cancel();
-  pendingAbort = false; koPending = false;
+  pendingAbort = false; koPending = false; koSlow++; timeScale = 1;
   const other = online ? netStart.ch : tutCtx ? tutCtx.opp : rematch && lastOpp ? lastOpp : pickOpponent();
   lastOpp = other;
   cpuLoad = online ? { up: netStart.up, down: netStart.down } : tutCtx ? (tutCtx.exam ? K.cpuLoadout(other) : { up: 'tekkeKachiage', down: 'oshitsubushi' }) : rematch && cpuLoad && st && st.f[1].charId === other ? cpuLoad : K.cpuLoadout(other);
@@ -6899,13 +6910,26 @@ async function victory(w) {
   shade(0.3);
   $('#vName').textContent = bName(c);
   $('#vSci').textContent = c.sci;
-  $('#vWho').textContent = w === 0 ? 'YOU WIN' : OPP_TAG() + ' WINS';
+  const lose = w !== 0;   // 相手の勝ち：ファンファーレではなく「ガーン…」のあと無音
+  $('#vWho').textContent = lose ? 'YOU LOSE' : 'YOU WIN';
   $('#vPow').textContent = `戦闘力 ${c.rating}`;
-  el.hidden = false; el.className = '';
+  el.hidden = false; el.className = lose ? 'lose' : '';
   // 低い位置から勝者を見上げながら回り込む
   // 斜め前の低い位置から見上げる（大きく広げた大アゴが左右に開いて見える）。ゆっくり正面側へ回り込む
   setShot(t => { const h = Wb.wp(Wb.head), a = 0.75 + t * 0.07; const R = 2.4 + 2.3 * Wb.s; return [V(h.x + Math.sin(a) * R * Wb.facing, 0.3 + t * 0.03, Math.cos(a) * R), V(h.x + Wb.facing * 0.25 * Wb.s, h.y + 0.6 * Wb.s, 0)]; }, 3);
+  if (lose) { BGM.play('none'); BGM.duck(false); shade(0.5); }   // 曲を止めて、静けさの中で鳴らす
   await vwait(350);
+  if (lose) {
+    SE.lose(); el.classList.add('show'); shake(0.25);
+    twPose(Wb, { plant: 1, idle: 0, held: 1, crouch: 0.55, splay: 0.9, ...roarAng(Wb), jaw: 0.95, ant: 0.9, fore: 0, mid: 0, hind: 0, lift: 0 }, 0.5, EASE.out);
+    await vwait(3200);
+    el.classList.add('linger');
+    await vwait(1200);
+    el.classList.add('out'); shade(0);
+    await vwait(500);
+    el.hidden = true;
+    return;
+  }
   BGM.play('victory'); BGM.duck(false);     // 勝利ファンファーレ（結果画面まで流し続ける）
   const beats = [0, 0.63, 0.955, 1.275, 1.715];   // 曲の頭の強拍（演出の同期用）
   el.classList.add('show');
@@ -8270,7 +8294,7 @@ function netEndBanner() {
 /** 結果画面のボタン（通信対戦：再戦する／やめる。CPU対戦：元に戻す） */
 function renderResultNet() {
   const ag = $('#again'), ts = $('#toSelect'), tt = $('#toTitle'), rn = $('#resNet');
-  if (!online) { ag.textContent = '再戦'; ag.disabled = false; ts.hidden = false; ts.disabled = false; ts.textContent = 'キャラ選択へ'; tt.textContent = 'タイトルへ'; rn.textContent = ''; return; }
+  if (!online) { ag.textContent = '再戦'; ag.disabled = false; ts.hidden = false; ts.disabled = false; ts.textContent = 'ヒラタ選択へ'; tt.textContent = 'タイトルへ'; rn.textContent = ''; return; }
   const gone = oppLeft || !net;
   const mk = netRematch.myKeep;
   ag.textContent = netRematch.me && mk ? '待っています' : '同じ虫で続ける'; ag.disabled = gone || netRematch.me;
