@@ -2463,7 +2463,7 @@ async function specialIntro(i, short) {
   setShot(t => { const h = A.wp(A.head); return [V(h.x + A.facing * 0.9 * A.s, h.y + 0.1 * A.s, 2.4 * A.s + 0.5 - t * 0.15), V(h.x - A.facing * 0.2 * A.s, h.y + 0.35 * A.s, 0)]; }, 12);
   const ci = $('#cutin'); ci.className = ''; void ci.offsetWidth; ci.className = 'show' + (i === 1 ? ' r' : '');
   $('#cut1').textContent = `${CH[A.charId].name} 必殺`; $('#cut2').textContent = sp.name; $('#cut3').textContent = sp.ruby || '';
-  SE.charge();
+  SE.cutin();
   const own = SP_INTRO[CH[A.charId].special];
   if (own) { await own(A, i, short); shade(0.25); return; }
   // 脚で地を掴んで低く身構え、大アゴを開いて力をためる（立ち上がったり、脚を振り上げたりはしない）
@@ -6614,7 +6614,7 @@ const SE = (() => {
   const ok = () => ctx && on && ctx.state === 'running';
   const R = (a, b) => a + Math.random() * (b - a);
   // 音源（Lumina SFX で書き出し。ピーク -1dBFS にそろえてある）
-  const SMP_NAMES = ['hit-a', 'hit-b', 'hit-c', 'hit-heavy', 'guard', 'special', 'grip', 'strain', 'creak', 'clamp', 'crack', 'thud-a', 'thud-b', 'step', 'land', 'whoosh-a', 'whoosh-b', 'charge', 'tick', 'kiai', 'shatter', 'gong'];
+  const SMP_NAMES = ['hit-a', 'hit-b', 'hit-c', 'hit-heavy', 'guard', 'special', 'grip', 'strain', 'creak', 'clamp', 'crack', 'thud-a', 'thud-b', 'step', 'land', 'whoosh-a', 'whoosh-b', 'charge', 'cutin', 'tick', 'kiai', 'shatter', 'gong'];
   const buf = {};
   function loadSmp() {
     SMP_NAMES.forEach(n => fetch(`audio/se/${n}.wav`).then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej))).then(b => { buf[n] = b; }).catch(() => { }));
@@ -6692,6 +6692,7 @@ const SE = (() => {
       tone(t, 'sine', R(2550, 2700), null, 0.22 * p, 0.05, fbus, 0.001);
       tone(t, 'sine', 420, 300, 0.12 * p, 0.04, master, 0.001);
     },
+    cutin() { if (!ok()) return; if (smp('cutin', 0.85, 1, 0, fbus)) return; this.charge(); },   // 必殺のカットイン「シャキン！」
     charge() { if (!ok()) return; if (smp('charge', 0.5)) return; const t = ctx.currentTime; noise(t, 'bandpass', 300, 3, 0.25, 0.5, 3200); tone(t, 'sawtooth', 110, 440, 0.08, 0.5); },
     tick(k = 0) { if (!ok()) return; if (smp('tick', 0.35, 1 + k * 0.06)) return; tone(ctx.currentTime, 'square', 1500 + k * 140, null, 0.05, 0.03); },
     kiai() { if (!ok()) return; if (smp('kiai', 0.55)) return; const t = ctx.currentTime; tone(t, 'triangle', 520, 1250, 0.22, 0.14); noise(t, 'bandpass', 1800, 2, 0.2, 0.08); },
