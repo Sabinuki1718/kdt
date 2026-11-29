@@ -4,7 +4,7 @@
 'use strict';
 
 const CONFIG = {
-  ruleVer: 8,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
+  ruleVer: 9,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
   kiaiMax: 10,
   kiaiStart: 4,
   turnTime: 15,          // 秒
@@ -188,8 +188,8 @@ const CHARS = {
               note: 'ツシマヒラタの朝鮮半島の個体群（※分類には諸説あり）。ツシマヒラタよりも、体格も大アゴもさらに細長い傾向があるとされる。',
               model: { mandLen: 1.36, curve: 0.10, headW: 0.97, lengthMul: 1.06 } },
   chugoku:  { name: 'チュウゴクヒラタ', epithet: '大陸の拳豪', short: 'チュウゴク', sci: 'Dorcus titanus platymelus', range: '中国',
-              rating: 140, stype: 'attack', tooth: 'down', special: 'chugoku', hpMod: 40, trait: { sealHit: 3, sealPierce: 0.75 },
-              blurb: '攻撃型の中型。下がり技・上がり技が命中すると、相手がそのターンに出した技を3ターン封印する。封印中の相手には、ガードされても威力の75%が通る（通常は攻勢で上回っても50%）。',
+              rating: 140, stype: 'attack', tooth: 'down', special: 'chugoku', hpMod: 40, trait: { sealPierce: 0.75 },
+              blurb: '攻撃型の中型。必殺「炸裂拳」で相手の技を3ターン封印する。封印中の相手のガードは、攻勢に関係なく貫いて威力の75%を通す。',
               note: '中国に広く分布する亜種。ホンドより細いがツシマより太い傾向がある。産地によりその形態には変異が大きい。',
               model: { mandLen: 1.05, curve: 0.14, headW: 1.0 } },
   unnan:    { name: 'ウンナンヒラタ', epithet: '雲上の剣客', short: 'ウンナン', sci: 'Dorcus titanus typhoniformis', range: '中国（雲南省・貴州省・広西壮族自治区）',
