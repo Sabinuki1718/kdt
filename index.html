@@ -6519,8 +6519,32 @@ const BGM = (() => {
   let cur = null, want = 'title', unlocked = false, on = true, ctx = null, hidden = false;
   try { on = localStorage.getItem('kdt-bgm') !== 'off'; } catch (e) { }
   const VOL = 0.55;
+  // 勝利ファンファーレ：<audio> のループは継ぎ目に隙間が出るので、全体を展開して AudioBufferSource でループする
+  // ファイルは「前0.5秒の余白＋ループ本体＋本体の頭0.5秒」。デコーダーが頭を少し削っても、ループ点の前後が同じ音なので継ぎ目が出ない
+  const VIC = { url: 'audio/victory.mp3', ls: 0.5, le: 45.529 }, vic = { buf: null, p: null, src: null, g: null };
+  function vicLoad() {
+    if (vic.p || !ctx) return;
+    vic.p = fetch(VIC.url).then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)))
+      .then(b => { vic.buf = b; if (want === 'victory') apply(); }).catch(() => { vic.p = null; });
+  }
+  function vicStart() {
+    if (!ctx) return;
+    if (!vic.buf) { vicLoad(); return; }
+    if (vic.src) { const g = vic.g.gain, now = ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(VOL * duckK, now + 0.3); return; }
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = vic.buf; src.loop = true; src.loopStart = VIC.ls; src.loopEnd = Math.min(VIC.le, vic.buf.duration);
+    g.gain.value = 0; src.connect(g); g.connect(ctx.destination);
+    const now = ctx.currentTime; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(VOL * duckK, now + 0.06);
+    src.start(now, VIC.ls); vic.src = src; vic.g = g;
+  }
+  function vicStop(ms) {
+    if (!vic.src) return;
+    const src = vic.src, g = vic.g.gain, now = ctx.currentTime; vic.src = null;
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + ms / 1000);
+    try { src.stop(now + ms / 1000 + 0.05); } catch (e) { }
+  }
   function hook() {   // 効果音と同じ AudioContext に曲をつなぐ（タップの中で1回だけ）
-    if (ctx || !SE.ctx) return; ctx = SE.ctx;
+    if (ctx || !SE.ctx) return; ctx = SE.ctx; vicLoad();
     for (const k in tr) { const t = tr[k]; try { const n = ctx.createMediaElementSource(t.a), g = ctx.createGain(); g.gain.value = 0; n.connect(g); g.connect(ctx.destination); t.g = g; t.a.volume = 1; } catch (e) { t.g = null; } }
   }
   const volOf = t => t.g ? t.g.gain.value : t.a.volume;
@@ -6540,28 +6564,34 @@ const BGM = (() => {
     if (!unlocked || hidden) return;
     if (on && duckK < 1 && cur && cur !== want && tr[cur] && !tr[cur].a.paused) return;
     for (const k in tr) if (k !== want || !on) { if (!tr[k].a.paused) fade(tr[k], 0, 700); }
+    if (want !== 'victory' || !on) vicStop(700);
     if (!on) { cur = null; return; }
+    if (want === 'victory') { cur = want; vicStart(); return; }
     const t = tr[want];
     if (cur !== want) { if (want !== 'world') t.a.currentTime = 0; cur = want; }
     if (t.a.paused) { if (t.g) t.g.gain.value = 0; else t.a.volume = 0; t.a.play().catch(() => { }); }
     fade(t, VOL * duckK, 900);
   }
   let duckK = 1;
-  function duck(d, ms = 600, lvl = 0.12) { duckK = d ? lvl : 1; if (!d && cur && cur !== want) { apply(); return; } if (cur && tr[cur] && !tr[cur].a.paused) fade(tr[cur], VOL * duckK, ms); }
+  function duck(d, ms = 600, lvl = 0.12) {
+    duckK = d ? lvl : 1; if (!d && cur && cur !== want) { apply(); return; }
+    if (cur === 'victory' && vic.src) { const g = vic.g.gain, now = ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(VOL * duckK, now + ms / 1000); return; }
+    if (cur && tr[cur] && !tr[cur].a.paused) fade(tr[cur], VOL * duckK, ms);
+  }
   function play(k) { if (want === k) return; want = k; apply(); }
   function unlock() { hook(); if (unlocked) { kick(); return; } unlocked = true; apply(); }
-  function kick() { if (on && unlocked && !hidden && cur && tr[cur].a.paused) apply(); }   // 復帰後に止まったままなら、次のタップで鳴らし直す
+  function kick() { if (on && unlocked && !hidden && cur && (cur === 'victory' ? !vic.src : tr[cur].a.paused)) apply(); }   // 復帰後に止まったままなら、次のタップで鳴らし直す
   function setHidden(h) {   // 画面が裏に回ったら止める（鳴り続けない・通知に残らない）、戻ったら再開
     hidden = h;
     if (h) { for (const k in tr) { tr[k].fid++; tr[k].a.pause(); } return; }
-    if (cur) { const t = tr[cur]; if (t.g) t.g.gain.value = 0; else t.a.volume = 0; }
+    if (cur && tr[cur]) { const t = tr[cur]; if (t.g) t.g.gain.value = 0; else t.a.volume = 0; }
     apply();
   }
   function toggle() { on = !on; try { localStorage.setItem('kdt-bgm', on ? 'on' : 'off'); } catch (e) { } cur = null; apply(); return on; }
   return { play, unlock, toggle, duck, setHidden, get on() { return on; } };
 })();
 
-/* 効果音：すべて Web Audio で合成（ファイル不要） */
+/* 効果音：Lumina SFX（LuminaBench/lumina-sfx）で書き出した音源を Web Audio で鳴らす。読み込み前は従来の合成音 */
 const SE = (() => {
   let ctx = null, master = null, fbus = null, nb = null, on = true;
   try { on = localStorage.getItem('kdt-se') !== 'off'; } catch (e) { }
@@ -6579,9 +6609,26 @@ const SE = (() => {
     const conv = ctx.createConvolver(); conv.buffer = ir;
     const wet = ctx.createGain(); wet.gain.value = 0.42; conv.connect(wet); wet.connect(master);
     fbus = ctx.createGain(); fbus.gain.value = 0.9; fbus.connect(master); fbus.connect(conv);
+    loadSmp();
   }
   const ok = () => ctx && on && ctx.state === 'running';
   const R = (a, b) => a + Math.random() * (b - a);
+  // 音源（Lumina SFX で書き出し。ピーク -1dBFS にそろえてある）
+  const SMP_NAMES = ['hit-a', 'hit-b', 'hit-c', 'hit-heavy', 'guard', 'special', 'grip', 'strain', 'creak', 'clamp', 'crack', 'thud-a', 'thud-b', 'step', 'land', 'whoosh-a', 'whoosh-b', 'tsuke', 'charge', 'tick', 'kiai', 'shatter', 'gong'];
+  const buf = {};
+  function loadSmp() {
+    SMP_NAMES.forEach(n => fetch(`audio/se/${n}.wav`).then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej))).then(b => { buf[n] = b; }).catch(() => { }));
+  }
+  // 1つ鳴らす。読み込めていなければ false（呼び出し側で合成音に切り替える）
+  function smp(n, gain, rate = R(0.96, 1.04), dly = 0, dest, maxDur) {
+    const b = buf[n]; if (!b) return false;
+    const t = ctx.currentTime + dly, s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = b; s.playbackRate.value = rate; g.gain.value = gain;
+    if (maxDur && maxDur < b.duration / rate) { g.gain.setValueAtTime(gain, t + maxDur - 0.08); g.gain.linearRampToValueAtTime(0.0001, t + maxDur); }
+    s.connect(g); g.connect(dest || master); s.start(t); if (maxDur) s.stop(t + maxDur + 0.02);
+    return true;
+  }
+  const pick = a => a[Math.floor(Math.random() * a.length)];
   function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
   function noise(t, type, freq, q, peak, dec, f1, dest) {
     const s = ctx.createBufferSource(); s.buffer = nb; s.playbackRate.value = R(0.8, 1.2);
@@ -6611,16 +6658,19 @@ const SE = (() => {
   function timp(t, f, vol) { tone(t, 'sine', f, f * 0.82, vol, 0.6, fbus); noise(t, 'lowpass', 300, 1, vol * 0.5, 0.25, null, fbus); }
   return {
     init,
-    hit(power = 1) { if (!ok()) return; const t = ctx.currentTime, p = Math.min(1.4, 0.5 + power * 0.45); HITS[power > 1.25 ? 3 : Math.floor(Math.random() * 3)](t, p); if (power > 0.95) HITS[3](t + 0.004, p * 0.55); },
-    tap() { if (!ok()) return; HITS[Math.random() < 0.5 ? 0 : 2](ctx.currentTime, 0.35); },
-    guard() { if (!ok()) return; const t = ctx.currentTime; tone(t, 'triangle', R(1450, 1600), null, 0.22, 0.4); tone(t, 'triangle', R(2200, 2400), null, 0.12, 0.3); noise(t, 'highpass', 2500, 1, 0.4, 0.06); tone(t, 'sine', 140, 90, 0.35, 0.12); },
-    special() { if (!ok()) return; const t = ctx.currentTime; tone(t, 'sine', 95, 26, 1.0, 1.0); noise(t, 'lowpass', 1800, 1, 0.8, 0.7, 120); HITS[1](t, 1.2); HITS[2](t + 0.01, 0.9); },
-    grip() { if (!ok()) return; const t = ctx.currentTime; HITS[0](t, 0.75); tone(t, 'sine', 150, 85, 0.3, 0.09); },
-    strain() { if (!ok()) return; const t = ctx.currentTime; tone(t, 'sine', 62, 48, 0.45, 0.32, null, 0.04); noise(t, 'lowpass', 260, 1, 0.22, 0.28); },
-    creak() { if (!ok()) return; const t = ctx.currentTime; noise(t, 'bandpass', R(650, 800), 14, 0.42, 0.3, R(1500, 1800)); noise(t + 0.1, 'bandpass', R(1100, 1300), 16, 0.3, 0.22, 700); tone(t, 'sawtooth', 58, 50, 0.1, 0.28, null, 0.03); },
-    clamp() { if (!ok()) return; const t = ctx.currentTime; HITS[2](t, 1.35); noise(t, 'highpass', 2800, 1, 0.75, 0.045); tone(t, 'sine', 88, 34, 1.0, 0.32); noise(t, 'lowpass', 520, 1, 0.65, 0.18); },
+    hit(power = 1) { if (!ok()) return; const t = ctx.currentTime, p = Math.min(1.4, 0.5 + power * 0.45);
+      if (buf['hit-a']) { if (power > 1.25) { smp('hit-c', 0.75 * p); smp('hit-heavy', 0.7 * p); } else smp(pick(['hit-a', 'hit-b', 'hit-c']), 0.7 * p); if (power > 0.95 && power <= 1.25) smp('hit-heavy', 0.4 * p); return; }
+      HITS[power > 1.25 ? 3 : Math.floor(Math.random() * 3)](t, p); if (power > 0.95) HITS[3](t + 0.004, p * 0.55); },
+    tap() { if (!ok()) return; if (smp(pick(['hit-b', 'hit-a']), 0.28, R(0.95, 1.25))) return; HITS[Math.random() < 0.5 ? 0 : 2](ctx.currentTime, 0.35); },
+    guard() { if (!ok()) return; if (smp('guard', 0.8)) { smp('hit-b', 0.35, 0.8); return; } const t = ctx.currentTime; tone(t, 'triangle', R(1450, 1600), null, 0.22, 0.4); tone(t, 'triangle', R(2200, 2400), null, 0.12, 0.3); noise(t, 'highpass', 2500, 1, 0.4, 0.06); tone(t, 'sine', 140, 90, 0.35, 0.12); },
+    special() { if (!ok()) return; if (smp('special', 0.95, R(0.94, 1.0))) { smp('hit-heavy', 0.6); return; } const t = ctx.currentTime; tone(t, 'sine', 95, 26, 1.0, 1.0); noise(t, 'lowpass', 1800, 1, 0.8, 0.7, 120); HITS[1](t, 1.2); HITS[2](t + 0.01, 0.9); },
+    grip() { if (!ok()) return; if (smp('grip', 0.7)) return; const t = ctx.currentTime; HITS[0](t, 0.75); tone(t, 'sine', 150, 85, 0.3, 0.09); },
+    strain() { if (!ok()) return; if (smp('strain', 0.5, R(0.9, 1.0), 0, null, 0.6)) return; const t = ctx.currentTime; tone(t, 'sine', 62, 48, 0.45, 0.32, null, 0.04); noise(t, 'lowpass', 260, 1, 0.22, 0.28); },
+    creak() { if (!ok()) return; if (smp('creak', 0.6, R(0.95, 1.1), 0, null, 0.6)) return; const t = ctx.currentTime; noise(t, 'bandpass', R(650, 800), 14, 0.42, 0.3, R(1500, 1800)); noise(t + 0.1, 'bandpass', R(1100, 1300), 16, 0.3, 0.22, 700); tone(t, 'sawtooth', 58, 50, 0.1, 0.28, null, 0.03); },
+    clamp() { if (!ok()) return; if (smp('clamp', 0.95)) { smp('hit-a', 0.45); return; } const t = ctx.currentTime; HITS[2](t, 1.35); noise(t, 'highpass', 2800, 1, 0.75, 0.045); tone(t, 'sine', 88, 34, 1.0, 0.32); noise(t, 'lowpass', 520, 1, 0.65, 0.18); },
     crack() {   // 「バキッ！」：硬い外殻が割れるような鋭い破砕音の連打＋重い衝撃
       if (!ok()) return; const t = ctx.currentTime;
+      if (smp('crack', 1.0)) { smp('hit-heavy', 0.55); return; }
       noise(t, 'highpass', 3200, 1, 1.0, 0.03);
       noise(t + 0.004, 'bandpass', R(1800, 2400), 3, 1.0, 0.07);
       noise(t + 0.017, 'bandpass', R(2700, 3300), 4, 0.8, 0.05);
@@ -6631,22 +6681,23 @@ const SE = (() => {
       noise(t, 'lowpass', 600, 1, 0.75, 0.18);
       HITS[1](t, 1.4);
     },
-    thud() { if (!ok()) return; const t = ctx.currentTime; tone(t, 'sine', 72, 28, 1.0, 0.45); noise(t, 'lowpass', 380, 1, 0.8, 0.3); HITS[3](t, 1.2); tone(t, 'triangle', 180, 90, 0.25, 0.12); },
-    step() { if (!ok()) return; const t = ctx.currentTime; tone(t, 'sine', 85, 40, 0.3, 0.14); noise(t, 'lowpass', 320, 1, 0.22, 0.08); },
-    land() { if (!ok()) return; const t = ctx.currentTime; tone(t, 'sine', 120, 55, 0.45, 0.12); noise(t, 'bandpass', 1200, 2, 0.3, 0.06); },
-    whoosh() { if (!ok()) return; noise(ctx.currentTime, 'bandpass', 500, 1.5, 0.22, 0.16, 2600); },
+    thud() { if (!ok()) return; if (smp(pick(['thud-a', 'thud-b']), 0.9, R(0.9, 1.0))) { smp('hit-heavy', 0.45, 0.85); return; } const t = ctx.currentTime; tone(t, 'sine', 72, 28, 1.0, 0.45); noise(t, 'lowpass', 380, 1, 0.8, 0.3); HITS[3](t, 1.2); tone(t, 'triangle', 180, 90, 0.25, 0.12); },
+    step() { if (!ok()) return; if (smp('step', 0.3, R(1.2, 1.45))) return; const t = ctx.currentTime; tone(t, 'sine', 85, 40, 0.3, 0.14); noise(t, 'lowpass', 320, 1, 0.22, 0.08); },
+    land() { if (!ok()) return; if (smp('land', 0.55, R(1.0, 1.15))) return; const t = ctx.currentTime; tone(t, 'sine', 120, 55, 0.45, 0.12); noise(t, 'bandpass', 1200, 2, 0.3, 0.06); },
+    whoosh() { if (!ok()) return; if (smp(pick(['whoosh-a', 'whoosh-b']), 0.42, R(0.9, 1.2))) return; noise(ctx.currentTime, 'bandpass', 500, 1.5, 0.22, 0.16, 2600); },
     tsuke(p = 1) {   // 拍子木の「カン」：乾いた木の一打（響きは少しだけ残す）
       if (!ok()) return; const t = ctx.currentTime;
+      if (smp('tsuke', 0.9 * p, R(1.0, 1.06), 0, fbus)) return;
       noise(t, 'bandpass', R(3000, 3400), 7, 0.75 * p, 0.022, null, fbus);
       tone(t, 'triangle', R(1180, 1260), null, 0.5 * p, 0.075, fbus, 0.001);
       tone(t, 'sine', R(2550, 2700), null, 0.22 * p, 0.05, fbus, 0.001);
       tone(t, 'sine', 420, 300, 0.12 * p, 0.04, master, 0.001);
     },
-    charge() { if (!ok()) return; const t = ctx.currentTime; noise(t, 'bandpass', 300, 3, 0.25, 0.5, 3200); tone(t, 'sawtooth', 110, 440, 0.08, 0.5); },
-    tick(k = 0) { if (!ok()) return; tone(ctx.currentTime, 'square', 1500 + k * 140, null, 0.05, 0.03); },
-    kiai() { if (!ok()) return; const t = ctx.currentTime; tone(t, 'triangle', 520, 1250, 0.22, 0.14); noise(t, 'bandpass', 1800, 2, 0.2, 0.08); },
-    shatter() { if (!ok()) return; const t = ctx.currentTime; noise(t, 'highpass', 3500, 1, 0.6, 0.28); HITS[1](t, 1); for (let k = 0; k < 6; k++) tone(t + k * 0.025 + R(0, 0.02), 'sine', R(3000, 6500), null, 0.07, 0.06); },
-    gong() { if (!ok()) return; const t = ctx.currentTime; tone(t, 'sine', 98, 92, 0.6, 2.2, fbus); tone(t, 'sine', 196 * 1.01, null, 0.25, 1.6, fbus); tone(t, 'triangle', 293, null, 0.1, 1.2, fbus); noise(t, 'lowpass', 900, 1, 0.5, 0.2); },
+    charge() { if (!ok()) return; if (smp('charge', 0.5)) return; const t = ctx.currentTime; noise(t, 'bandpass', 300, 3, 0.25, 0.5, 3200); tone(t, 'sawtooth', 110, 440, 0.08, 0.5); },
+    tick(k = 0) { if (!ok()) return; if (smp('tick', 0.35, 1 + k * 0.06)) return; tone(ctx.currentTime, 'square', 1500 + k * 140, null, 0.05, 0.03); },
+    kiai() { if (!ok()) return; if (smp('kiai', 0.55)) return; const t = ctx.currentTime; tone(t, 'triangle', 520, 1250, 0.22, 0.14); noise(t, 'bandpass', 1800, 2, 0.2, 0.08); },
+    shatter() { if (!ok()) return; if (smp('shatter', 0.7)) return; const t = ctx.currentTime; noise(t, 'highpass', 3500, 1, 0.6, 0.28); HITS[1](t, 1); for (let k = 0; k < 6; k++) tone(t + k * 0.025 + R(0, 0.02), 'sine', R(3000, 6500), null, 0.07, 0.06); },
+    gong() { if (!ok()) return; if (smp('gong', 0.9, 1, 0, fbus)) return; const t = ctx.currentTime; tone(t, 'sine', 98, 92, 0.6, 2.2, fbus); tone(t, 'sine', 196 * 1.01, null, 0.25, 1.6, fbus); tone(t, 'triangle', 293, null, 0.1, 1.2, fbus); noise(t, 'lowpass', 900, 1, 0.5, 0.2); },
     // ファンファーレ。各音の開始秒（演出の同期用）を返す
     fanfare() {
       const beats = [0, 0.15, 0.3, 0.45, 0.95, 1.12, 1.3];
@@ -6819,7 +6870,7 @@ async function endMatch() {
   $('#hud').hidden = true; $('#log').hidden = true;
   document.body.classList.remove('battle');
   BGM.duck(false);
-  BGM.play('world');
+  if (w === -1) BGM.play('world');   // 勝敗が付いたときは、勝利ファンファーレを結果画面でも流し続ける
   showScreen('result'); renderResultNet();
   $('#screen-result').classList.remove('fadein'); void $('#screen-result').offsetWidth; $('#screen-result').classList.add('fadein');
   camera.setViewOffset(APP_W, APP_H, -APP_W * 0.22, 0, APP_W, APP_H);   // 勝者を右側に大きく映す
@@ -6855,7 +6906,8 @@ async function victory(w) {
   // 斜め前の低い位置から見上げる（大きく広げた大アゴが左右に開いて見える）。ゆっくり正面側へ回り込む
   setShot(t => { const h = Wb.wp(Wb.head), a = 0.75 + t * 0.07; const R = 2.4 + 2.3 * Wb.s; return [V(h.x + Math.sin(a) * R * Wb.facing, 0.3 + t * 0.03, Math.cos(a) * R), V(h.x + Wb.facing * 0.25 * Wb.s, h.y + 0.6 * Wb.s, 0)]; }, 3);
   await vwait(350);
-  const beats = SE.fanfare();               // 各音の開始秒
+  BGM.play('victory'); BGM.duck(false);     // 勝利ファンファーレ（結果画面まで流し続ける）
+  const beats = [0, 0.63, 0.955, 1.275, 1.715];   // 曲の頭の強拍（演出の同期用）
   el.classList.add('show');
   // 頭を上向きに大きく反らし、大アゴを開いて吠える姿勢になり、そのまま保つ（ファンファーレの拍とは連動させない）
   twPose(Wb, { plant: 1, idle: 0, held: 1, crouch: 0.55, splay: 0.9, ...roarAng(Wb), jaw: 0.95, ant: 0.9, fore: 0, mid: 0, hind: 0, lift: 0 }, 0.5, EASE.out)
