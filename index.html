@@ -6693,7 +6693,7 @@ const SE = (() => {
       tone(t, 'sine', 420, 300, 0.12 * p, 0.04, master, 0.001);
     },
     cutin() { if (!ok()) return; if (smp('cutin', 0.85, 1, 0, fbus)) return; this.charge(); },   // 必殺のカットイン「シャキン！」
-    charge() { if (!ok()) return; if (smp('charge', 0.5)) return; const t = ctx.currentTime; noise(t, 'bandpass', 300, 3, 0.25, 0.5, 3200); tone(t, 'sawtooth', 110, 440, 0.08, 0.5); },
+    charge() { if (!ok()) return; if (smp('charge', 0.6, R(0.98, 1.03), 0, fbus)) return; const t = ctx.currentTime; noise(t, 'bandpass', 300, 3, 0.25, 0.5, 3200); tone(t, 'sawtooth', 110, 440, 0.08, 0.5); },
     tick(k = 0) { if (!ok()) return; if (smp('tick', 0.35, 1 + k * 0.06)) return; tone(ctx.currentTime, 'square', 1500 + k * 140, null, 0.05, 0.03); },
     kiai() { if (!ok()) return; if (smp('kiai', 0.55)) return; const t = ctx.currentTime; tone(t, 'triangle', 520, 1250, 0.22, 0.14); noise(t, 'bandpass', 1800, 2, 0.2, 0.08); },
     shatter() { if (!ok()) return; if (smp('shatter', 0.7)) return; const t = ctx.currentTime; noise(t, 'highpass', 3500, 1, 0.6, 0.28); HITS[1](t, 1); for (let k = 0; k < 6; k++) tone(t + k * 0.025 + R(0, 0.02), 'sine', R(3000, 6500), null, 0.07, 0.06); },
