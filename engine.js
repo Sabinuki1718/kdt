@@ -4,7 +4,7 @@
 'use strict';
 
 const CONFIG = {
-  ruleVer: 9,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
+  ruleVer: 10,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
   kiaiMax: 10,
   kiaiStart: 4,
   turnTime: 15,          // 秒
@@ -304,7 +304,7 @@ const SPECIALS = {
   daito: { name: '切々舞『紅』', ruby: 'きりきりまい・くれない', pow: 6, dmg: 32, fx: 'kiaiSwap', desc: '相手の気合を0にし、自分の気合を10にする。ガードされた場合は、この効果は発動しない。' },
   manado:     { name: '我こそは原初の王者', ruby: 'キング・オブ・ドルクス・ティタヌス', pow: 8, dmg: 38, fx: 'spWipe', desc: '相手の必殺ゲージを0にする。この効果だけは、ガードされても必殺同士で打ち負けても発動する。' },
   malay:      { name: '密林の呪縛', ruby: 'ジャングル・ホールド', pow: 8, dmg: 36, fx: 'drainHp', ratio: 0.5, desc: '与えたダメージの半分だけ、自分のHPを回復する。' },
-  westermann: { name: '古豪の一撃', ruby: 'ソーク・クラブ', pow: 8, dmg: 34, fx: 'comboNext', mul: 1.4, desc: '命中時、次のターンの自分の技の威力1.4倍。' },
+  westermann: { name: '古豪の一撃', ruby: 'ソーク・クラブ', pow: 8, dmg: 34, fx: 'comboNext', mul: 1.4, turns: 2, desc: '命中時、2ターン 自分の技の威力1.4倍。' },
   vietnam:    { name: '熱帯の猛襲', ruby: 'トロピカル・ラッシュ', pow: 8, dmg: 33, fx: 'execute', th: 0.35, mul: 1.6, desc: '相手のHPが35%以下なら、威力1.6倍。' },
   chugoku:    { name: '炸裂拳', ruby: 'サクレツケン', pow: 7, dmg: 36, fx: 'sealCmd', turns: 3, desc: '命中時、相手の得意技を3ターン封印（使えない）。中央型が相手なら、最後に出した下がり技/上がり技を封印。' },
   unnan:      { name: '破岩斬', ruby: 'ハガンザン', pow: 7, dmg: 30, drain: 2, fx: 'pierce', guardRatio: 0.45, desc: '命中時、相手の気合を2奪う。ガードされても威力の45%が通る。' },
@@ -314,10 +314,10 @@ const SPECIALS = {
   takara:     { name: '触れざる秘宝', ruby: 'ふるるべからず', pow: 7, dmg: 38, fx: 'taboo', selfDmg: 6, desc: '小型とは思えない威力だが、命中時に自分もHPを6失う。' },
   nueva:      { name: '大山脈裁断', ruby: 'マウンテン・スプラッター', pow: 8, dmg: 36, fx: 'toothSeal', turns: 2, centerPow: -2, desc: '命中時、2ターン相手の得意技/省エネの有利な補正がなくなる。中央型の相手には、代わりに2ターン 攻勢値-2。' },
   westermannTak: { name: '古豪の巌壁', ruby: 'モン・ヤン・ラック', pow: 8, dmg: 32, fx: 'fortress', taken: 0.7, desc: '命中時、次のターンに受けるダメージ-30%。' },
-  fasolt:     { name: '飛燕の長牙', ruby: 'ティオヨプメチギ', pow: 8, dmg: 34, fx: 'tailwind', powUp: 2, desc: '命中時、次のターン 自分の攻勢値+2。' },
+  fasolt:     { name: '飛燕の長牙', ruby: 'ティオヨプメチギ', pow: 8, dmg: 34, fx: 'tailwind', powUp: 2, turns: 2, desc: '命中時、2ターン 自分の攻勢値+2。' },
   miyazaki:   { name: '山姥切', ruby: 'やまんばきり', pow: 7, dmg: 30, fx: 'spRefund', refund: 60, retryPow: 1, desc: 'ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが90%から再開し、次のターン 攻勢 +1。' },
   mindanao:   { name: '大火山の脈動', ruby: 'ボルカニック・クエイク', pow: 8, dmg: 36, fx: 'spRefund', refund: 60, desc: 'ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが60%から再開する。' },
-  hachijo:    { name: '影縫い連牙・三連', ruby: 'かげぬいれんが・さんれん', pow: 6, dmg: 33, drain: 1, spHalf: true, fx: 'tailwind', powUp: 2, desc: '命中時、相手の気合を1奪い、必殺ゲージを半分にする。さらに、次のターン 自分の攻勢値+2。' },
+  hachijo:    { name: '影縫い連牙・三連', ruby: 'かげぬいれんが・さんれん', pow: 6, dmg: 33, drain: 1, spHalf: true, fx: 'tailwind', powUp: 2, turns: 2, desc: '命中時、相手の気合を1奪い、必殺ゲージを半分にする。さらに、2ターン 自分の攻勢値+2。' },
 };
 function spFull(sp) { return sp.ruby ? `${sp.name}《${sp.ruby}》` : sp.name; }
 
@@ -554,7 +554,7 @@ function outcomeCore(st, acts, ctx) {
         case 'spSteal': o.spLoss[j] += sp.amt; o.spAfterBonus[i] += sp.amt; note(i, `必殺ゲージ +${sp.amt}%`); note(j, `必殺ゲージ -${sp.amt}%`, 1); break;
         case 'spWipe': o.spZero[j] = true; note(j, '必殺ゲージ 0%', 1); break;
         case 'drainHp': { const hv = Math.round(o.dmg[j] * sp.ratio); o.heal[i] += hv; note(i, `HP +${hv}`); break; }
-        case 'comboNext': o.buffNext[i] = { takenMul: 1, pow: 0, dmgMul: sp.mul }; note(i, `次ターン 威力 ×${sp.mul}`); break;
+        case 'comboNext': o.buffNext[i] = { takenMul: 1, pow: 0, dmgMul: sp.mul, turns: sp.turns || 1 }; note(i, sp.turns > 1 ? `威力 ×${sp.mul}（${sp.turns}T）` : `次ターン 威力 ×${sp.mul}`); break;
         case 'sealCmd': {   // 得意技を封印。中央型（得意技なし）には最後に出した上がり/下がり技
           const tj = charOf(F[j]).tooth, aj = acts[j].cmd;
           const cmd = tj !== 'center' ? tj : (aj === 'up' || aj === 'down') ? aj : F[j].lastAtk;
