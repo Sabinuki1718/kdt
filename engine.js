@@ -4,7 +4,7 @@
 'use strict';
 
 const CONFIG = {
-  ruleVer: 11,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
+  ruleVer: 12,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
   kiaiMax: 10,
   kiaiStart: 4,
   turnTime: 15,          // 秒
@@ -13,7 +13,7 @@ const CONFIG = {
   net: { reconnectGrace: 10, reconnectMax: 3 },   // 通信対戦：切断からの再接続猶予（秒/回）と、1試合で猶予を受けられる回数
   meterStepMs: 170,      // 目押しメーター 1目盛りの時間
   meterFastMul: 0.8,     // 目押し妨害時（約20%高速化）
-  meterSlowMul: 2.5,     // 見極め技：目押しメーターがこの倍だけゆっくり動く
+  meterSlowMul: 2.5,     // 見極め技を装備：どの行動でも目押しメーターがこの倍だけゆっくり動く
   specialMax: 100,
   // 内歯適性：攻勢値補正（pow）・ダメージ倍率（dmg）・気合の実消費軽減（save）
   //   fit = 適性技（得意） / off = 非適性技（省エネ） / center = 中央型（両方）
@@ -247,7 +247,7 @@ const SKILLS = {
   fumishime:    { name: '硬化突き', type: 'down', pow: 1, dmg: 13, tag: '自己強化', fx: 'brace', taken: 0.8, gikou: 120, desc: '使ったターン、受けるダメージ -20%（打ち負けても軽減）。' },
   agoPress:     { name: '大顎プレス',   type: 'down', pow: 0, dmg: 22, tag: '高火力', gikou: 100, desc: '攻勢値は低いが成功時の威力が高い。' },
   juuatsu:      { name: '重圧押し込み', type: 'down', pow: 1, dmg: 14, tag: '標準', fx: 'chip', gikou: 100, desc: '競り負けてもダメージを残しやすい。' },
-  mikiwameOshi: { name: '見極め押し',   type: 'down', pow: 1, dmg: 12, tag: '標準', fx: 'meterSlow', gikou: 100, desc: '目押しメーターがとてもゆっくり動き、狙った気合をほぼそのまま込められる。攻勢・威力は控えめ。' },
+  mikiwameOshi: { name: '見極め押し',   type: 'down', pow: 0, dmg: 10, tag: '標準', fx: 'meterSlow', gikou: 100, desc: '装備しているだけで、どの行動（ガード・必殺も）でも目押しメーターがとてもゆっくり動き、狙った気合をほぼそのまま込められる。そのぶん攻勢・威力はかなり控えめ。' },
   // --- 下がり技：補助 ---
   kaeshi:       { name: '恨み返し',     type: 'down', pow: 2, dmg: 9,  tag: '高火力', fx: 'grudge', mul: 2, gikou: 160, desc: '通常の威力は低いが、前のターンに負けていると威力2倍（ガードされただけなら対象外）。' },
   kaifukuFuji:  { name: '気合挫き',     type: 'down', pow: 2, dmg: 12, tag: '妨害', fx: 'regenBlock', gikou: 180, desc: '命中した次ターン、相手の気合自然回復 -1。' },
@@ -270,7 +270,7 @@ const SKILLS = {
   tekkeKachiage:{ name: '鉄壁かち上げ', type: 'up',   pow: 3, dmg: 11, tag: '標準', gikou: 100, desc: '攻勢値が高く競り負けにくい。' },
   gouSukui:     { name: '剛顎すくい',   type: 'up',   pow: 2, dmg: 18, tag: '高火力', gikou: 100, desc: '上がり技としては威力が高い。' },
   tentsuki:     { name: '天衝き',       type: 'up',   pow: 1, dmg: 26, tag: '高火力', gikou: 100, desc: '攻勢値は低いが成功時の威力が高い。' },
-  mikiwameSukui:{ name: '見極めすくい', type: 'up',   pow: 2, dmg: 9,  tag: '標準', fx: 'meterSlow', gikou: 100, desc: '目押しメーターがとてもゆっくり動き、狙った気合をほぼそのまま込められる。攻勢・威力は控えめ。' },
+  mikiwameSukui:{ name: '見極めすくい', type: 'up',   pow: 1, dmg: 7,  tag: '標準', fx: 'meterSlow', gikou: 100, desc: '装備しているだけで、どの行動（ガード・必殺も）でも目押しメーターがとてもゆっくり動き、狙った気合をほぼそのまま込められる。そのぶん攻勢・威力はかなり控えめ。' },
   // --- 上がり技：補助 ---
   haneokoshi:   { name: '気合投げ',   type: 'up',   pow: 3, dmg: 9,  tag: '自己強化', fx: 'selfKiai', gikou: 140, desc: '命中時、自分の気合 +1。' },
   tenkuzushi:   { name: '天崩し',       type: 'up',   pow: 0, dmg: 28, tag: '高火力', fx: 'brace', taken: 1.3, gikou: 180, desc: '攻勢は低いが、威力がとても高い。使ったターン、受けるダメージ +30%。' },
