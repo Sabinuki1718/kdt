@@ -304,6 +304,7 @@ body.lp #decl .dstep { display: none; }
 .pop.huge { font-size: 112px; color: #ffd84a; text-shadow: 0 4px 0 #000, 0 0 3px #000, 0 0 26px rgba(255,90,40,.9); animation: popHuge 1.3s ease-out forwards; }
 @keyframes popHuge { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2.2); } 10% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; transform: translate(-50%, -62%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -75%) scale(.95); } }
 .pop.chipd { font-size: 24px; color: #ffd9b8; }
+.pop.slip { font-size: 30px; color: #d9a8ff; }
 .pop.txt { font-family: var(--f-disp); font-size: 22px; color: #bfe0ff; }
 .pop.txt.fx { color: #e3c2ff; font-size: 16px; }
 @keyframes pop { 0% { opacity: 0; transform: translate(-50%, -30%) scale(1.8); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -110%); } }
@@ -858,6 +859,9 @@ body.lp .zk-stats b { font-size: 18px; } body.lp .zk-desc { font-size: 12px; pad
 /* 設定 */
 .settings { display: flex; flex-direction: column; gap: 14px; }
 .srow { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-family: var(--f-body); font-size: 16px; }
+.srow.svol { margin-top: -6px; font-size: 14px; color: #cfc8ba; }
+.srow.svol input { flex: 1; max-width: 260px; accent-color: var(--gold); height: 28px; }
+.srow.svol b { width: 3.2em; text-align: right; font-family: var(--f-num); font-weight: 700; color: #fff; }
 /* タイトル */
 #screen-title.gs { align-items: center; justify-content: center; padding-left: 20px; background: radial-gradient(ellipse at 50% 46%, rgba(0,0,0,.62), rgba(0,0,0,.2) 55%, transparent 75%); }
 .title-c { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
@@ -1253,7 +1257,7 @@ body.lp #tutHint { top: 92px; width: min(420px, 56%); padding: 5px 8px 5px 5px; 
 window.KDT_IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (window.THREE && (KDT_IOS || /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent))) THREE.ImageBitmapLoader = THREE.TextureLoader;
 </script>
-<script src="engine.js?v=13"></script>
+<script src="engine.js?v=14"></script>
 <script>
 (() => {
 'use strict';
@@ -2351,6 +2355,15 @@ function applyHit(h, big = false, cls) {
   checkHalfBgm();
   popup(h.to, String(h.dmg), cls || (big ? 'big' : h.role === 'chip' ? 'chipd' : ''));
 }
+async function slipTick(i, dmg) {   // 傷のダメージ：紫の飛沫とともにHPが減る
+  const B = beetles[i], was = disp.hp[i];
+  disp.hp[i] = Math.max(0, disp.hp[i] - dmg); renderHUD(); checkHalfBgm();
+  if (was > 0 && disp.hp[i] <= 0) koPending = true;
+  popup(i, String(dmg), 'slip');
+  if (B) { burstSparks(B.wp(B.head), 16, 0xb84aff, 0.6); twPose(B, { crouch: 1, head: -0.3 }, 0.12, EASE.out).then(() => twPose(B, Beetle.neutral(), 0.25)); }
+  SE.hit(0.5); shake(0.25);
+  await sleep(550);
+}
 function checkHalfBgm() { if (st && [0, 1].some(i => disp.hp[i] < st.f[i].maxHp * 0.5)) BGM.play('battle2'); }   // どちらかがHP50%を切ったら後半BGMへ
 function splitHit(h, n) { const out = []; let left = h.dmg; for (let i = 0; i < n; i++) { const d = i === n - 1 ? left : Math.round(h.dmg / n); left -= d; out.push({ ...h, dmg: d }); } return out; }
 
@@ -2605,7 +2618,7 @@ const SP_W = {
   tsushima: [1], sakishima: [0.07, 0.09, 0.09, 0.11, 0.11, 0.13, 0.15, 0.25], goto: [0.12, 0.25, 0.15, 0.18, 0.3], amami: [0.15, 0.2, 0.25, 0.4], kagenui: [0.25, 0.3, 0.45], okinawa: [0.1, 0.15, 0.12, 0.14, 0.17, 0.32],
   okinoerabu: [1], daito: wInc(8), manado: [0.12, 0.17, 0.19, 0.17, 0.35], malay: [0.15, 0.2, 0.25, 0.4], westermann: [0.15, 0.15, 0.7], vietnam: [0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.14, 0.5],
   chugoku: [0.1, ...Array(14).fill(0.035), 0.41], taiwan: [0.15, 0.15, 0.2, 0.5], unnan: [0.3, 0.7], tokunoshima: [1], iki: [1], taiwan: [0.15, 0.15, 0.2, 0.5], takara: [0.15, 0.2, 0.2, 0.45], nueva: [0.12, 0.14, 0.18, 0.16, 0.4],
-  westermannTak: [0.2, 0.2, 0.6], fasolt: wInc(6), miyazaki: [0.25, 0.3, 0.45], mindanao: [0.15, 0.15, 0.7], hachijo: [0.15, 0.25, 0.6],
+  westermannTak: [0.2, 0.2, 0.6], fasolt: wInc(6), miyazaki: [0.25, 0.3, 0.45], mindanao: [0.15, 0.15, 0.7], hachijo: [0.15, 0.25, 0.6], kalimantan: [0.12, 0.14, 0.16, 0.18, 0.4],
 };
 function splitW(h, W) { const out = []; let left = h.dmg; W.forEach((w, i) => { const d = i === W.length - 1 ? left : Math.round(h.dmg * w); left -= d; out.push({ ...h, dmg: d }); }); return out; }
 // よく使う構え
@@ -4444,6 +4457,71 @@ const SP_ANIM = {
     if (x.aura) { x.aura.stop(); x.aura = null; } if (leaves) leaves.stop(); if (FX) tintOff(1.0);
     await sleep(900);
   },
+  // 密林の凶刃（約10秒・5連撃）：密林の闇に沈み、木の葉が舞う。低く構えた大アゴに毒々しい緑の光が宿り、左右から三度斬りつける。
+  //   一歩退いて深く溜め、交差する二閃で決める。斬り口には紫の傷が刻まれ、相手を蝕み続ける（このあと数ターン、HPが減る）
+  async kalimantan(x) {
+    const { A, D, P } = x, f = A.facing, FX = SPFX, S = Math.max(A.s, D.s), G = x.guarded;
+    const GR = 0x7dff4a, PU = 0xb84aff;   // 刃の緑・傷の紫
+    D.pose.still = 1;
+    if (FX) tintOn({ fog: 0x081a0a, sun: 0x9fe08a, sunI: 0.55, exp: 0.8, hemi: 0x1a3a14 }, 0.6);
+    const leaves = FX ? driftFx({ n: 80, rate: 16, life: [2.5, 3.5], size: [0.1, 0.18], cols: [0x2f6a1a, 0x4f8f2a, 0x1f4a12], tex: leafTex, normal: true, g: 0.15, drag: 0.8, sway: 0.8, spin: 2, spawn: (p, v) => { const m = mid(); p.set(m.x + (Math.random() - 0.5) * 6 * S, 2.5 * S + Math.random() * S, (Math.random() - 0.5) * 3 * S); v.set(0.1, -0.3, 0); } }) : null;
+    const tipMid = () => { const t = jawTips(A); return t && t.length === 2 ? t[0].clone().add(t[1]).multiplyScalar(0.5) : A.wp(A.tip); };
+    const tipOf = i => () => { const t = jawTips(A); return t && t.length === 2 ? t[i] : A.wp(A.tip); };
+    // ① 低く構え、大アゴに緑の光を宿す
+    x.cut('jaw');
+    await P(A, { crouch: 0.9, splay: 1.1, head: -0.3, jaw: 0.85, ant: -0.3, pitch: -0.05 }, 0.35, EASE.out);
+    SE.charge();
+    if (FX) { x.aura = auraOn(A, GR, 0x1f4a12); for (let k = 0; k < 3; k++) setTimeout(() => trail(A.wp(A.head), tipMid(), GR, 0.04, 0.5), k * 180); }
+    await tremble(A, 0.6, 0.7);
+    if (x.aura) { x.aura.stop(); x.aura = null; }
+    x.cut('side');
+    // 斬りつけ：dir=+1 斜め下から／-1 斜め上から。相手の頭へ踏み込んで斬り、少し押し戻す
+    const swing = async (k, dir, o = {}) => {
+      const T = FX ? ribbonTrail(tipOf(dir > 0 ? 0 : 1), GR, o.w || 0.1, 26, { core: 0xe8ffd8 }) : null;
+      SE.whoosh();
+      const a = { ...A.pose }, r = x.reach(0.12 * D.s) - a.off;
+      const tg = dir > 0 ? { head: 0.5, pitch: -0.03, yaw: 0.45 * f, hyaw: 0.35 * f, roll: -0.2, crouch: 0.4 } : { head: -0.45, pitch: -0.18, yaw: -0.5 * f, hyaw: -0.35 * f, roll: 0.22, crouch: 0.7 };
+      await tw(o.d || 0.14, p => { A.pose.off = a.off + r * p; for (const key in tg) A.pose[key] = a[key] + (tg[key] - a[key]) * p; }, EASE.in);
+      if (FX && !G) burstSparks(D.wp(D.head), 12, PU, 0.6);
+      await x.hit(k, { pw: o.pw || 1.0, col: GR, n: 22, fl: 0.2, sh: 0.6, stop: o.stop || 110, at: D.wp(D.head), still: true, ...(o.hit || {}) });
+      if (!G) { const o0 = D.pose.off, dd = Math.min(0.12 * D.s, x.room()); tw(0.2, p => { D.pose.off = o0 - dd * EASE.out(p); D.pose.roll = 0.3 * dir * Math.sin(p * Math.PI); }, EASE.lin); }
+      if (T) { T.stop(); T.unravel(0.4); }
+    };
+    // ② 左右から三度
+    await swing(0, 1);
+    await swing(1, -1, { d: 0.12 });
+    x.cam('orbit', 1);
+    await swing(2, 1, { d: 0.11, stop: 140, pw: 1.2 });
+    // ③ 一歩退いて深く溜める（闇が深まり、刃の光が強まる）
+    x.cut('low');
+    await P(A, { off: A.pose.off - 0.4 * A.s, crouch: 1, splay: 1.3, head: -0.4, pitch: -0.08, yaw: -0.5 * f, hyaw: -0.4 * f, roll: 0.2, jaw: 0.9 }, 0.3, EASE.out);
+    if (FX) { darkStageOn(GR); x.aura = auraOn(A, GR, PU); }
+    await x.hush(250);
+    SE.charge();
+    await tremble(A, 0.7, 1.2);
+    if (x.aura) { x.aura.stop(); x.aura = null; }
+    // ④⑤ 交差する二閃。二閃目で最も重く止める
+    x.cut('side');
+    if (FX) speedLines(true);
+    await swing(3, 1, { d: 0.1, stop: 90, w: 0.13 });
+    await swing(4, -1, { d: 0.12, stop: 420, w: 0.16, pw: 1.8, hit: { big: true, n: 50, fl: 0.5, sh: 1.4 } });
+    speedLines(false);
+    if (FX) darkStageOff(0.5);
+    // 斬り口に紫の傷が残り、じわじわと蝕む
+    if (!G) {
+      setShot(() => { const pa = A.root.position, pd = D.root.position, cc = pa.clone().lerp(pd, 0.5), w = pa.distanceTo(pd) + 3 * S; return [V(cc.x - f * 0.2 * w, 0.45 * w + 0.5, cc.z + 1.05 * w + 0.5), V(cc.x, 0.35 * S, cc.z)]; }, 12); snapCam();
+      await twPose(D, { crouch: 1, splay: 1.3, head: -0.4, ant: -0.6, roll: 0.1 }, 0.25, EASE.out);
+      if (FX) {
+        const h = D.wp(D.head), u = 0.45 * D.s;
+        trail(V(h.x - u, h.y + u, h.z), V(h.x + u, h.y - u, h.z), PU, 0.06, 1.6); trail(V(h.x - u, h.y - u, h.z), V(h.x + u, h.y + u, h.z), PU, 0.06, 1.6);
+        const drip = x.every(90, () => burstSparks(D.wp(D.head), 3, PU, 0.35));
+        await sleep(1400); x.stopEvery(drip);
+      } else await sleep(900);
+    } else await sleep(600);
+    await P(A, { yaw: 0, hyaw: 0, roll: 0, pitch: 0, head: 0.1, jaw: 0.5, crouch: 0.5 }, 0.35, EASE.io);
+    if (leaves) leaves.stop(); if (FX) tintOff(0.8);
+    await sleep(500);
+  },
   // 古豪の一撃（約10秒・3連撃）：琥珀色の古い光の中、左右から軽く一打ずつ。力を溜めて大きく一回転する間は時が遅れ、
   //   カメラがぐるりと回り込む。横から渾身の一撃を叩き込んだ瞬間に時が戻り、相手は横へ吹き飛ぶ。最後に次の一撃へ力を溜める
   async westermann(x) {
@@ -6064,6 +6142,7 @@ async function animOutcome(o, acts) {
     case 'specialGuarded': await animSpecial(l, { hits: hitsBy(l), guarded: true }); popup(w, 'ガード成功', 'txt'); banner('必殺を受け止めた！', 'blue', 1000); break;
   }
   (o.fx || []).forEach((e, k) => setTimeout(() => wipe(e.to, e.text, e.bad), k * 160));   // 効果は左右のワイプで表示
+  for (let i = 0; i < 2; i++) if (o.slip && o.slip[i] > 0) await slipTick(i, o.slip[i]);   // 傷：ターンの終わりにHPを失う
   await sleep(250);
   clearShot();
   if (spPlayed) snapPoses(); else await resetPoses(0.35);
@@ -6163,6 +6242,7 @@ function renderHUD() {
     if (bf.takenMul && bf.takenMul > 1) chips += `<span class="chip db">ガード不可・被ダメージ +${pct(bf.takenMul)}%</span>`;
     if (f.debuff.meterFast) chips += '<span class="chip db">目押し加速</span>';
     if (f.debuff.timeCut) chips += `<span class="chip db">選択時間 ${C.turnTimeShort}秒</span>`;
+    if (f.slip && f.slip.n > 0) chips += `<span class="chip db">毎ターン HP -${f.slip.dmg}（残り${f.slip.n}T）</span>`;
     const kb = f.charId === 'goto' ? ' blue' : '';
     if (f.kanaU > 0) chips += `<span class="chip kana${kb}">宣告（残り${f.kanaU}T）</span>` + (f.decl ? `<span class="chip spr">宣言：${declLabel(f.decl)}</span>` : '');
     if (f.kanaG > 0) chips += `<span class="chip kana${kb}">加護（残り${f.kanaG}T）</span>`;
@@ -6591,7 +6671,9 @@ const BGM = (() => {
   const tr = {}; for (const k in src) { const a = new Audio(src[k]); a.loop = true; a.preload = 'auto'; a.volume = 0; tr[k] = { a, g: null, fid: 0 }; }
   let cur = null, want = 'title', unlocked = false, on = true, ctx = null, hidden = false;
   try { on = localStorage.getItem('kdt-bgm') !== 'off'; } catch (e) { }
-  const VOL = 0.55;
+  const VOL0 = 0.55; let uv = 1;   // uv：設定の音量（0〜1）
+  try { const v = parseFloat(localStorage.getItem('kdt-bgmvol')); if (v >= 0 && v <= 1) uv = v; } catch (e) { }
+  const vol = () => VOL0 * uv;
   // 勝利ファンファーレ：<audio> のループは継ぎ目に隙間が出るので、全体を展開して AudioBufferSource でループする
   // ファイルは「前0.5秒の余白＋ループ本体＋本体の頭0.5秒」。デコーダーが頭を少し削っても、ループ点の前後が同じ音なので継ぎ目が出ない
   const VIC = { url: 'audio/victory.mp3', ls: 0.5, le: 45.529 }, vic = { buf: null, p: null, src: null, g: null };
@@ -6603,11 +6685,11 @@ const BGM = (() => {
   function vicStart() {
     if (!ctx) return;
     if (!vic.buf) { vicLoad(); return; }
-    if (vic.src) { const g = vic.g.gain, now = ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(VOL * duckK, now + 0.3); return; }
+    if (vic.src) { const g = vic.g.gain, now = ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(vol() * duckK, now + 0.3); return; }
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = vic.buf; src.loop = true; src.loopStart = VIC.ls; src.loopEnd = Math.min(VIC.le, vic.buf.duration);
     g.gain.value = 0; src.connect(g); g.connect(ctx.destination);
-    const now = ctx.currentTime; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(VOL * duckK, now + 0.06);
+    const now = ctx.currentTime; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(vol() * duckK, now + 0.06);
     src.start(now, VIC.ls); vic.src = src; vic.g = g;
   }
   function vicStop(ms) {
@@ -6643,13 +6725,13 @@ const BGM = (() => {
     const t = tr[want];
     if (cur !== want) { if (want !== 'world') t.a.currentTime = 0; cur = want; }
     if (t.a.paused) { if (t.g) t.g.gain.value = 0; else t.a.volume = 0; t.a.play().catch(() => { }); }
-    fade(t, VOL * duckK, 900);
+    fade(t, vol() * duckK, 900);
   }
   let duckK = 1;
   function duck(d, ms = 600, lvl = 0.12) {
     duckK = d ? lvl : 1; if (!d && cur && cur !== want) { apply(); return; }
-    if (cur === 'victory' && vic.src) { const g = vic.g.gain, now = ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(VOL * duckK, now + ms / 1000); return; }
-    if (cur && tr[cur] && !tr[cur].a.paused) fade(tr[cur], VOL * duckK, ms);
+    if (cur === 'victory' && vic.src) { const g = vic.g.gain, now = ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(vol() * duckK, now + ms / 1000); return; }
+    if (cur && tr[cur] && !tr[cur].a.paused) fade(tr[cur], vol() * duckK, ms);
   }
   function play(k) { if (want === k) return; want = k; apply(); }
   function unlock() { hook(); if (unlocked) { kick(); return; } unlocked = true; apply(); }
@@ -6661,20 +6743,26 @@ const BGM = (() => {
     apply();
   }
   function toggle() { on = !on; try { localStorage.setItem('kdt-bgm', on ? 'on' : 'off'); } catch (e) { } cur = null; apply(); return on; }
-  return { play, unlock, toggle, duck, setHidden, get on() { return on; } };
+  function setVol(v) {   // 設定の音量スライダー：鳴っている曲にもすぐ反映
+    uv = Math.max(0, Math.min(1, v)); try { localStorage.setItem('kdt-bgmvol', String(uv)); } catch (e) { }
+    if (cur === 'victory' && vic.src) { const g = vic.g.gain, now = ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(vol() * duckK, now); return; }
+    if (cur && tr[cur] && !tr[cur].a.paused) fade(tr[cur], vol() * duckK, 120);
+  }
+  return { play, unlock, toggle, duck, setHidden, setVol, get on() { return on; }, get vol() { return uv; } };
 })();
 
 /* 効果音：Lumina SFX（LuminaBench/lumina-sfx）で書き出した音源を Web Audio で鳴らす。読み込み前は従来の合成音 */
 const SE = (() => {
-  let ctx = null, master = null, fbus = null, nb = null, on = true;
+  let ctx = null, master = null, fbus = null, nb = null, on = true, uv = 1;   // uv：設定の音量（0〜1）
   try { on = localStorage.getItem('kdt-se') !== 'off'; } catch (e) { }
+  try { const v = parseFloat(localStorage.getItem('kdt-sevol')); if (v >= 0 && v <= 1) uv = v; } catch (e) { }
   function init() {
     if (ctx) { if (ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => { }); return; }   // suspended だけでなく、iPhone の interrupted（電話・アプリ切替のあと）からも戻す
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) { }   // iPhone：消音スイッチに従う（BGM も効果音も同じ扱い）
     ctx = new AC();
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 4; comp.connect(ctx.destination);
-    master = ctx.createGain(); master.gain.value = 0.8; master.connect(comp);
+    master = ctx.createGain(); master.gain.value = 0.8 * uv; master.connect(comp);
     nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // ファンファーレ用の残響（余韻）
     const ir = ctx.createBuffer(2, ctx.sampleRate * 2.8, ctx.sampleRate);
@@ -6787,6 +6875,8 @@ const SE = (() => {
       return beats;
     },
     toggle() { on = !on; try { localStorage.setItem('kdt-se', on ? 'on' : 'off'); } catch (e) { } return on; },
+    setVol(v) { uv = Math.max(0, Math.min(1, v)); try { localStorage.setItem('kdt-sevol', String(uv)); } catch (e) { } if (master) master.gain.value = 0.8 * uv; },
+    get vol() { return uv; },
     get on() { return on; },
     get ctx() { return ctx; },
   };
@@ -7951,7 +8041,9 @@ function renderZukan() {
 function openSettings() {
   openModal(`<h2>設定</h2><div class="settings">
     <div class="srow"><span>BGM</span><div class="seg big" id="sBgm"><button type="button" data-v="1">ON</button><button type="button" data-v="0">OFF</button></div></div>
+    <div class="srow svol"><span>BGM 音量</span><input type="range" id="sBgmV" min="0" max="100" step="5" aria-label="BGM 音量"><b id="sBgmVn"></b></div>
     <div class="srow"><span>効果音（SE）</span><div class="seg big" id="sSe"><button type="button" data-v="1">ON</button><button type="button" data-v="0">OFF</button></div></div>
+    <div class="srow svol"><span>効果音 音量</span><input type="range" id="sSeV" min="0" max="100" step="5" aria-label="効果音 音量"><b id="sSeVn"></b></div>
     <div class="srow"><span>画面の揺れ・点滅</span><div class="seg big" id="sFx"><button type="button" data-v="0">標準</button><button type="button" data-v="1">弱める</button></div></div></div>`);
   const sync = () => {
     $('#sBgm').querySelectorAll('button').forEach(b => b.classList.toggle('sel', (b.dataset.v === '1') === BGM.on));
@@ -7961,6 +8053,13 @@ function openSettings() {
   $('#sFx').querySelectorAll('button').forEach(b => b.onclick = () => { FX_LOW = b.dataset.v === '1' || REDUCED; try { localStorage.setItem('kdt-fxlow', b.dataset.v); } catch (e) { } sync(); });
   $('#sBgm').querySelectorAll('button').forEach(b => b.onclick = () => { if ((b.dataset.v === '1') !== BGM.on) { BGM.toggle(); syncBgmBtn(); } sync(); });
   $('#sSe').querySelectorAll('button').forEach(b => b.onclick = () => { if ((b.dataset.v === '1') !== SE.on) { SE.toggle(); syncSeBtn(); } sync(); });
+  const vs = (id, get, set, preview) => {   // 音量スライダー（0〜100%）
+    const r = $(id), n = $(id + 'n'); r.value = Math.round(get() * 100); n.textContent = r.value + '%';
+    r.oninput = () => { n.textContent = r.value + '%'; set(r.value / 100); };
+    if (preview) r.onchange = preview;
+  };
+  vs('#sBgmV', () => BGM.vol, v => BGM.setVol(v));
+  vs('#sSeV', () => SE.vol, v => SE.setVol(v), () => SE.tap());   // 離したときに試し音
   sync();
 }
 
