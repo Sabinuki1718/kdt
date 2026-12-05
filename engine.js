@@ -312,7 +312,7 @@ const SPECIALS = {
   daito: { name: '切々舞『紅』', ruby: 'きりきりまい・くれない', pow: 6, dmg: 32, fx: 'kiaiSwap', desc: '相手の気合を0にし、自分の気合を10にする。ガードされた場合は、この効果は発動しない。' },
   manado:     { name: '我こそは原初の王者', ruby: 'キング・オブ・ドルクス・ティタヌス', pow: 8, dmg: 38, fx: 'spWipe', desc: '相手の必殺ゲージを0にする。この効果だけは、ガードされても必殺同士で打ち負けても発動する。' },
   malay:      { name: '密林の呪縛', ruby: 'ジャングル・ホールド', pow: 8, dmg: 36, fx: 'drainHp', ratio: 0.5, desc: '与えたダメージの半分だけ、自分のHPを回復する。' },
-  kalimantan: { name: '密林の凶刃', ruby: 'ジャングル・ブレード', pow: 8, dmg: 30, fx: 'slip', slipPct: 0.05, turns: 3, desc: '命中時、3ターン 相手はターンの終わりに最大HPの5%を失う（重ねて当てると、残りターンが3に戻る）。' },
+  kalimantan: { name: '密林の凶刃', ruby: 'ジャングル・ブレード', pow: 8, dmg: 30, fx: 'slip', slipPct: 0.05, turns: 3, desc: '命中時、3ターン 相手はターンの終わりに最大HPの5%を失う。' },
   westermann: { name: '古豪の一撃', ruby: 'ソーク・クラブ', pow: 8, dmg: 34, fx: 'comboNext', mul: 1.4, turns: 2, desc: '命中時、2ターン 自分の技の威力1.4倍。' },
   vietnam:    { name: '熱帯の猛襲', ruby: 'トロピカル・ラッシュ', pow: 8, dmg: 33, fx: 'execute', th: 0.35, mul: 1.6, desc: '相手のHPが35%以下なら、威力1.6倍。' },
   chugoku:    { name: '炸裂拳', ruby: 'サクレツケン', pow: 7, dmg: 36, fx: 'sealCmd', turns: 3, desc: '命中時、相手の得意技を3ターン封印（使えない）。中央型が相手なら、最後に出した下がり技/上がり技を封印。' },
