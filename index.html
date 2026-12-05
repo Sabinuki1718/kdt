@@ -87,6 +87,10 @@ body.nozoom, body.nozoom * { touch-action: manipulation; }   /* バトル中だ�
 .panel.right .hpbar { transform: skewX(14deg); }
 .hpbar .lag, .hpbar .fill { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; transform-origin: left; }
 .panel.right .hpbar .lag, .panel.right .hpbar .fill { transform-origin: right; }
+.hpbar .pred { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(-45deg, rgba(255,60,40,.95) 0 5px, rgba(120,0,0,.9) 5px 9px); box-shadow: inset 2px 0 0 #fff; pointer-events: none; }
+.hpbar .ptag { position: absolute; right: 6px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 10px; font-weight: 700; color: rgba(255,255,255,.55); transform: skewX(14deg); pointer-events: none; letter-spacing: .04em; }
+.panel.left .hpbar { pointer-events: auto; cursor: pointer; }
+.chip.pd { border-color: #ff6a4a; color: #ffb6a4; } .chip.pd.ko { background: #b3200d; color: #fff; }
 .hpbar .lag { background: #f4efe2; transition: transform .6s .25s ease-out; }
 .hpbar .fill { background: linear-gradient(180deg, var(--hp-hi), #c9861d 70%, #8a5311); transition: transform .12s; }
 .hpbar.low .fill { background: linear-gradient(180deg, #ff8a4a, var(--hp-lo) 70%, #6d1e0a); }
@@ -209,7 +213,14 @@ body:has(#reveal:not([hidden])) .chips, body:has(#reveal:not([hidden])) .skills,
 .chip.spr { border-color: var(--special); color: var(--special); }
 #meter .hint { font-size: 11px; color: var(--muted); }
 /* カナブンへの宣言（金蚉の宣告） */
-#decl { position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(620px, calc(100% - 32px)); background: var(--panel); border: 1px solid #6fd39a; padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; z-index: 5; }
+#decl { position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(620px, calc(100% - 32px)); max-height: calc(100% - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border: 1px solid #6fd39a; padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; z-index: 5; }
+#declWait { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(520px, calc(100% - 32px)); background: rgba(8,20,13,.92); border: 2px solid #6fd39a; box-shadow: 0 0 18px rgba(111,211,154,.45); padding: 10px 16px; display: flex; flex-direction: column; gap: 3px; text-align: center; z-index: 5; pointer-events: none; animation: dwPulse 1.4s ease-in-out infinite; }
+#declWait b { font-family: var(--f-disp); font-size: 18px; color: #8fe8b0; letter-spacing: .06em; }
+#declWait b::after { content: ''; display: inline-block; width: 1.6em; text-align: left; animation: dwDots 1.2s steps(4) infinite; }
+#declWait span { font-size: 12px; color: #e8efe9; }
+@keyframes dwPulse { 50% { box-shadow: 0 0 4px rgba(111,211,154,.2); } }
+@keyframes dwDots { 0% { content: ''; } 25% { content: '・'; } 50% { content: '・・'; } 75% { content: '・・・'; } }
+body.lp #declWait { padding: 6px 12px; } body.lp #declWait b { font-size: 15px; } body.lp #declWait span { font-size: 11px; }
 #decl h3 { margin: 0; font-family: var(--f-disp); font-size: 17px; color: #8fe8b0; letter-spacing: .06em; }
 #decl .row { display: flex; gap: 6px; flex-wrap: wrap; }
 #decl .row button { flex: 1; min-width: 52px; padding: 8px 6px; cursor: pointer; background: #16181b; border: 1px solid #3a4046; color: var(--text); font-weight: 700; }
@@ -866,7 +877,9 @@ body:not([data-screen="title"]) .sndbtns { display: none; }
 .res-btns .gbtn { width: 100%; }
 /* VS（選手紹介）：技の説明を表示 */
 .icard .skl { display: none; }
-#intro.duel .icard { width: min(470px, calc(50% - max(16px, 4vw) - 10px)); bottom: 11%; overflow-wrap: anywhere; }   /* 左右のカードが重ならないよう、端の余白を差し引いた半分に収める */
+#intro.duel .icard { --icmax: calc(89% - 24px - env(safe-area-inset-top, 0px)); width: min(470px, calc(50% - max(16px, 4vw) - 10px)); bottom: 11%; overflow-wrap: anywhere; max-height: var(--icmax); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; pointer-events: auto; -webkit-overflow-scrolling: touch; }
+#intro.duel .icard.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 34px), rgba(0,0,0,.25)); mask-image: linear-gradient(#000 calc(100% - 34px), rgba(0,0,0,.25)); }   /* 続きがあるときは下をうすく */
+#intro.duel .icard .imore { position: sticky; bottom: -4px; align-self: center; font-size: 11px; color: var(--gold-hi); background: rgba(0,0,0,.75); padding: 1px 10px; pointer-events: none; }   /* 左右のカードが重ならないよう、端の余白を差し引いた半分に収める */
 #intro.duel .icard .skl { display: block; }
 #intro.duel .icard .nodu { display: none; }
 .icard .skl { font-family: var(--f-body); font-size: 12.5px; line-height: 1.55; color: #d9d2c4; }
@@ -912,7 +925,7 @@ body.lp .mode-card.tut .mc-d { max-width: 62%; }                                
 body.lp .mc .mt i { white-space: nowrap; flex: none; }                                            /* 属性の札が途中で折り返さないように */
 body.lp #screen-moves .dinfo { overflow-y: auto; min-height: 0; }                                 /* 虫の情報が下で切れるときは枠内スクロール */
 body.lp #intro.duel .iskip { top: calc(10px + env(safe-area-inset-top, 0px)); bottom: auto; }     /* 「バトル開始」が紹介カードに重ならないよう右上へ */
-body.lp #intro.duel .icard { max-height: 80%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; pointer-events: auto; }   /* 説明が長いときはカード内スクロール */
+body.lp #intro.duel .icard { --icmax: 80%; }   /* 説明が長いときはカード内スクロール */
 body.lp .cmd { grid-template-columns: 1fr; }                                                      /* 技名を独立した行にして、省略されにくくする */
 body.lp table.inf { font-size: 11px; } body.lp table.inf th, body.lp table.inf td { white-space: normal; padding: 4px 5px; }
 body.lp table.inf td:nth-child(1), body.lp table.inf td:nth-child(2), body.lp table.inf td:nth-child(4), body.lp table.inf td:nth-child(5), body.lp table.inf th { white-space: nowrap; }
@@ -1082,6 +1095,7 @@ body.lp #tutHint { top: 92px; width: min(420px, 56%); padding: 5px 8px 5px 5px; 
     <div class="acts"><button class="btn primary" id="dOk" type="button" disabled>宣言する<span class="kh"> [Space]</span></button></div>
     <div class="hint">宣言は相手に見えます。宣言通りに出すと与えるダメージ ×2。違う行動・気合（目押しのずれも含む）で攻勢負けすると、被ダメージ×1.3・気合 -1、カナブンも去ります（ガードされただけなら罰なし）。</div>
   </div>
+  <div id="declWait" hidden><b>相手がカナブンに宣言しています</b><span>行動と気合の宣言を待っています。決まると、お互いの宣言が表示されます</span></div>
   <div id="reveal" hidden></div>
   <div id="cutin"><div class="c1" id="cut1"></div><div class="c2" id="cut2"></div><div class="c3" id="cut3"></div></div>
   <div id="banner"></div>
@@ -1235,7 +1249,7 @@ body.lp #tutHint { top: 92px; width: min(420px, 56%); padding: 5px 8px 5px 5px; 
 window.KDT_IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (window.THREE && (KDT_IOS || /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent))) THREE.ImageBitmapLoader = THREE.TextureLoader;
 </script>
-<script src="engine.js"></script>
+<script src="engine.js?v=11"></script>
 <script>
 (() => {
 'use strict';
@@ -2366,6 +2380,8 @@ const MOTION = {
   ugachi:        { m: 'lift',  spd: 1.3,  stop: 0.8, h: 0.9, col: 0xffffff, sp: 1.2, du: 0.8, sh: 0.9, wind: 0.7 },
   oshiage:       { m: 'lift',  spd: 1.2,  stop: 0.9, h: 0.8, col: 0xffd8a0, sp: 1.0, du: 1.0, sh: 1.0, wind: 0.8 },
   gouSukui:      { m: 'lift',  spd: 0.9,  stop: 1.3, h: 1.2, col: 0xffc070, sp: 1.2, du: 1.3, sh: 1.3, wind: 1.2 },
+  mikiwameOshi:  { m: 'thrust', spd: 1.0, stop: 0.9, h: 0.95, col: 0xd8f0ff, sp: 0.9, du: 0.9, sh: 0.9, wind: 1.4 },
+  mikiwameSukui: { m: 'lift',  spd: 1.0,  stop: 0.9, h: 0.95, col: 0xd8f0ff, sp: 0.9, du: 0.9, sh: 0.9, wind: 1.4 },
   tentsuki:      { m: 'lift',  spd: 0.85, stop: 1.4, h: 1.5, col: 0xfff0b0, sp: 1.4, du: 1.2, sh: 1.4, wind: 1.3 },
   kiaiKezuri:    { m: 'lift',  spd: 1.1,  stop: 1.0, h: 0.9, col: 0xffe24a, sp: 1.1, du: 0.9, sh: 0.9, wind: 0.9 },
   futokoro:      { m: 'lift',  spd: 1.35, stop: 0.9, h: 0.8, col: 0x9fd8ff, sp: 1.0, du: 1.0, sh: 0.9, wind: 0.6 },
@@ -6061,7 +6077,7 @@ let cpuLoad = null, matchStart = 0, turnLog = [];
 
 function panelHTML(i) {
   return `<div class="pname"><span class="who">${i === 0 ? 'YOU' : OPP_TAG()}</span><span class="nm"></span><span class="tp"></span><span class="tg"></span></div>
-  <div class="hpbar"><div class="lag"></div><div class="fill"></div><span class="hpnum"></span></div>
+  <div class="hpbar"><div class="lag"></div><div class="fill"></div><div class="pred" hidden></div>${i === 0 ? '<span class="ptag">予測</span>' : ''}<span class="hpnum"></span></div>
   <div class="gauges"><span class="lbl">気合</span><div class="kiai">${'<i></i>'.repeat(10)}</div><span class="num kn"></span>
   <span class="lbl">必殺</span><div class="spbar"><div class="f"></div></div><span class="num spn"></span></div>
   <div class="pows"></div><div class="chips"></div><div class="skills"></div><div class="fxw"></div>`;
@@ -6077,6 +6093,7 @@ function skillLine(f, cmd) {
 function initHUD() {
   for (let i = 0; i < 2; i++) {
     const p = $('#p' + i); p.innerHTML = panelHTML(i);
+    if (i === 0) p.querySelector('.hpbar').onclick = () => { predOn = !predOn; renderHUD(); };   // タップで最大ダメージ予測を表示／非表示
     const f = st.f[i], c = K.charOf(f), sp = SPC[c.special];
     p.querySelector('.nm').textContent = bName(c);
     p.querySelector('.nm').classList.toggle('long', bName(c).length > 12);
@@ -6089,6 +6106,18 @@ function renderSkills() {
     const f = st.f[i], c = K.charOf(f), sp = SPC[c.special];
     $('#p' + i).querySelector('.skills').innerHTML = skillLine(f, 'down') + skillLine(f, 'up') + `<div class="sk sp" title="${sp.desc}"><b>★ ${sp.name}</b><small>威力${Math.round(K.specialDamage(f, 0))}</small></div>`;
   }
+}
+/* 最大ダメージ予測：相手が今出せる技（ガード以外）に、相手の気合を全部込めたときに受けうる最大のダメージ。自分の行動は全部試して、いちばん痛いものを採る */
+let predOn = false;
+function maxIncoming() {
+  if (!st || st.over) return 0;
+  const me = st.f[0], op = st.f[1], oc = K.allowedCmds(op).filter(c => c !== 'guard'), mc = K.allowedCmds(me);
+  let mx = 0;
+  for (const c1 of oc) for (const c0 of mc) {
+    const acts = [{ cmd: c0, kiai: 0 }, { cmd: c1, kiai: op.kiai }];
+    try { const s = JSON.parse(JSON.stringify(st)), an = K.analyze(s, acts), o = K.outcome(s, acts, an.tie ? { tieWinner: 1 } : {}); mx = Math.max(mx, o.dmg[0] || 0); } catch (e) { }
+  }
+  return mx;
 }
 function syncDisp() { for (let i = 0; i < 2; i++) { disp.hp[i] = st.f[i].hp; disp.kiai[i] = st.f[i].kiai; disp.sp[i] = st.f[i].sp; } }
 function renderHUD() {
@@ -6127,6 +6156,15 @@ function renderHUD() {
     const kb = f.charId === 'goto' ? ' blue' : '';
     if (f.kanaU > 0) chips += `<span class="chip kana${kb}">宣告（残り${f.kanaU}T）</span>` + (f.decl ? `<span class="chip spr">宣言：${declLabel(f.decl)}</span>` : '');
     if (f.kanaG > 0) chips += `<span class="chip kana${kb}">加護（残り${f.kanaG}T）</span>`;
+    if (i === 0) {   // 最大ダメージ予測
+      const pr = p.querySelector('.pred'), tag = p.querySelector('.ptag'), show = predOn && !!st && !st.over;
+      pr.hidden = !show; if (tag) tag.hidden = show;
+      if (show) {
+        const d = maxIncoming(), hp = disp.hp[i], w = Math.min(d, hp);
+        pr.style.left = ((hp - w) / f.maxHp * 100) + '%'; pr.style.width = (w / f.maxHp * 100) + '%';
+        chips = `<span class="chip pd${d >= hp ? ' ko' : ''}">最大被ダメージ ${d}${d >= hp ? '（倒される危険）' : ''}</span>` + chips;
+      }
+    }
     p.querySelector('.chips').innerHTML = chips;
     // 装備技の攻勢（気合0のとき）：お互いに一目で比べられるよう大きく出す。次のターンの増減も込み
     const pw = cmd => { const b = basePowFor(f, cmd), d = cmd !== 'guard' && bf.pow ? bf.pow : 0; return [b + d, d]; };
@@ -6214,7 +6252,9 @@ function playerInput(limitOv, elapsed = 0) {
         phase = 'kiai'; cur = 0; dir = 1;
         tg(); $('#meter').hidden = false; $('#mWhat').textContent = `${K.CMD_LABEL[cmd]}${cmd === 'up' || cmd === 'down' ? '：' + K.skillOf(f, cmd).name : ''}`;
         clearInterval(mt);
-        mt = setInterval(() => { cur += dir; if (cur >= f.kiai) { cur = f.kiai; dir = -1; } else if (cur <= 0) { cur = 0; dir = 1; } draw(); }, stepMs);
+        const skm = K.skillOf(f, cmd), slow = !!skm && skm.fx === 'meterSlow';   // 見極め技：メーターがゆっくり動く
+        if (slow) $('#mWhat').textContent += '（目押しゆっくり）';
+        mt = setInterval(() => { cur += dir; if (cur >= f.kiai) { cur = f.kiai; dir = -1; } else if (cur <= 0) { cur = 0; dir = 1; } draw(); }, stepMs * (slow ? C.meterSlowMul : 1));
         draw();
       },
       back() { if (phase !== 'kiai') return; clearInterval(mt); phase = 'cmd'; chosen = null; $('#meter').hidden = true; $('#cmds').querySelectorAll('.cmd').forEach(b => b.classList.remove('sel')); },
@@ -6242,7 +6282,10 @@ function playerDeclare() {
     const f = st.f[0], allowed = K.allowedCmds(f);
     let cmd = null, kiai = null;
     const el = $('#decl'); el.hidden = false;
-    const od = st.f[1].decl; $('#dOpp').hidden = !od; if (od) $('#dOpp').innerHTML = `${OPP()}の宣言：<b>${declLabel(od)}</b>（これは相手の宣言です）`;
+    const od = st.f[1].decl, both = !od && st.f[1].kanaU > 0;   // 通信対戦で両者がカナブン：相手の宣言はまだ分からない
+    $('#dOpp').hidden = !od && !both;
+    if (od) $('#dOpp').innerHTML = `${OPP()}の宣言：<b>${declLabel(od)}</b>（これは相手の宣言です）`;
+    else if (both) $('#dOpp').innerHTML = `${OPP()}もカナブンに宣言しています。<b>お互いの宣言は、両方が決まってから同時に表示</b>されます`;
     const keys = { down: 1, up: 2, guard: 3, special: 4 };
     $('#dCmd').innerHTML = ['down', 'up', 'guard', 'special'].map(c => `<button type="button" data-c="${c}" ${allowed.includes(c) ? '' : 'disabled'}><span class="kh">${keys[c]} </span>${K.CMD_LABEL[c]}</button>`).join('');
     $('#dKiai').innerHTML = Array.from({ length: f.kiai + 1 }, (_, k) => `<button type="button" data-k="${k}">${k}</button>`).join('');
@@ -6502,14 +6545,16 @@ async function introSequence() {
   setShot(t => { const m = mid(); return [V(m.x + Math.sin(t * 0.2) * 1.2, 1.9 + t * 0.03, 9.4 - t * 0.1), V(m.x, 1.1, 0)]; }, 2.5);
   // VS：両者の構成と技の説明をじっくり確認 → タップでバトル開始
   el.classList.add('duel');
-  const hh = Math.max(A.offsetHeight, B.offsetHeight); A.style.minHeight = B.style.minHeight = hh + 'px';   // 文字量が違っても2枚の高さをそろえる
+  const hh = Math.max(A.offsetHeight, B.offsetHeight); A.style.minHeight = B.style.minHeight = `min(${hh}px, var(--icmax))`;   // 文字量が違っても2枚の高さをそろえる（画面に収まらない分はカードの中でスクロール）
+  [A, B].forEach(x => { x.scrollTop = 0; let m = x.querySelector('.imore'); if (!m) { m = document.createElement('div'); m.className = 'imore'; m.textContent = '▼ スクロールで続き'; x.appendChild(m); }
+    const up = () => { const more = x.scrollHeight - x.scrollTop - x.clientHeight > 4; x.classList.toggle('more', more); m.hidden = !more; }; x.onscroll = up; requestAnimationFrame(up); });
   [A, B].forEach(x => x.classList.add('show'));
   vs.classList.add('show'); flash(0.25, 300); shake(0.3);
   $('#iskip').textContent = 'バトル開始 ▶';
   duelGo = false;
   await new Promise(r => { const t0 = performance.now(); const f = () => (duelGo || performance.now() - t0 > 25000) ? r() : requestAnimationFrame(f); f(); });
   [A, B].forEach(x => x.classList.remove('show')); vs.classList.remove('show');
-  el.classList.remove('duel'); A.style.minHeight = B.style.minHeight = ''; $('#iskip').textContent = 'スキップ ▶';
+  el.classList.remove('duel'); A.style.minHeight = B.style.minHeight = ''; [A, B].forEach(x => { x.classList.remove('more'); x.onscroll = null; const m = x.querySelector('.imore'); if (m) m.remove(); }); $('#iskip').textContent = 'スキップ ▶';
   shade(0);
   el.hidden = true;
   clearShot(3);
@@ -6782,6 +6827,7 @@ async function startMatch(rematch) {
 async function startMatchBody(rematch, my) {
   if (input) input.cancel();
   pendingAbort = false; koPending = false; koSlow++; timeScale = 1;
+  $('#declWait').hidden = true;
   const other = online ? netStart.ch : tutCtx ? tutCtx.opp : rematch && lastOpp ? lastOpp : pickOpponent();
   lastOpp = other;
   cpuLoad = online ? { up: netStart.up, down: netStart.down } : tutCtx ? (tutCtx.exam ? K.cpuLoadout(other) : { up: 'tekkeKachiage', down: 'oshitsubushi' }) : rematch && cpuLoad && st && st.f[1].charId === other ? cpuLoad : K.cpuLoadout(other);
@@ -7806,6 +7852,8 @@ const SK_TIPS = {   // 技図鑑：平田博士の解説（f=顔、say=ひとこ
   oshiage: { f: 'explain', say: '攻勢がとても高く、ガードされても相手の次の攻勢を下げられる。主導権を握る技じゃな。', bug: '火力をもう片方の技や必殺に任せられる虫。', plan: 'ガードを誘ってから、次のターンに下がり技で大きく削る二段構え。' },
   tekkeKachiage: { f: 'smile', say: '攻勢が高くて打ち負けにくい、頼れる上がり技じゃ。困ったらこれでよいぞ。', bug: 'どの虫にも合う。内歯上がりならさらに安定する。', plan: '競り合いに勝って、手堅く流れを保つ戦い方。' },
   gouSukui: { f: 'smile', say: '上がり技にしては威力が高い。攻勢と威力の釣り合いがよい技じゃよ。', bug: '内歯上がりの大型。主力として十分な火力が出る。', plan: '上がり技を主力にして、正面から押し切る戦い方。' },
+  mikiwameOshi: { f: 'explain', say: 'メーターがゆっくり動くので、込めたい気合をほぼ狙いどおりに込められる技じゃ。そのぶん攻勢も威力も控えめじゃな。', bug: '目押しが苦手な人。気合の細かい読み合いをしたい虫。', plan: '相手の攻勢をぎりぎり上回るだけの気合を、正確に込めて競り勝つ。' },
+  mikiwameSukui: { f: 'explain', say: '上がり技版の見極めじゃ。メーターがゆっくりなので、気合の量を外しにくいぞ。攻勢も威力も控えめなのは同じじゃ。', bug: '内歯上がりの虫。目押しで損をしたくない人。', plan: '少ない気合で済むターンを見極めて、無駄なく競り勝つ。' },
   tentsuki: { f: 'surprise', say: '攻勢は低いが、決まれば上がり技でも指折りの威力じゃ。気合を積んで狙うのじゃぞ。', bug: '内歯上がりで、気合に余裕のある虫。', plan: '相手の気合が少ないターンに、大きな一撃を通す。' },
   haneokoshi: { f: 'joy', say: '当てれば気合が1戻ってくる。攻めながら気合を保てる、便利な技じゃな。', bug: '気合の重い技と組ませたい虫。', plan: 'この技で気合を保ちつつ、もう片方の大技につなげる。' },
   tenkuzushi: { f: 'surprise', say: '威力はとても高いが、攻勢は低く、使ったターンは受ける痛手も増える。当たるも外れるも大きい技じゃ。', bug: '戦闘力120以下で、気合をたくさん積める虫。', plan: '相手が気合を使い切ったターンや、ガードを使えないターンを狙い撃つ。' },
@@ -8247,7 +8295,8 @@ async function runTurnNet() {
     if (first.d) net.send({ t: 'decl', turn, act: { cmd: first.d.cmd, kiai: first.d.kiai } });
     else if (declIn) { $('#decl').hidden = true; declIn = null; }   // 宣言の時間切れ（サーバーが決めた）
   }
-  const go = await goP; if (!go || !running) return;
+  if (tm.decl && tm.decl[1]) $('#declWait').hidden = false;   // 相手の宣言待ち（こちらは宣言しない／宣言を送り終えた）
+  const go = await goP; $('#declWait').hidden = true; if (!go || !running) return;
   for (const i of [1, 0]) {
     const d = go.decl && go.decl[i]; if (!d) continue;
     st.f[i].decl = { cmd: d.cmd, kiai: d.kiai }; renderHUD(); await KANA.say(i); if (!running) return;
