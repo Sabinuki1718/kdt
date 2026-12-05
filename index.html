@@ -1259,7 +1259,8 @@ if (window.THREE && (KDT_IOS || /^((?!chrome|android|crios|fxios|edg).)*safari/i
 'use strict';
 const K = window.KDT, C = K.CONFIG, CH = K.CHARS, SK = K.SKILLS, SPC = K.SPECIALS;
 const $ = s => document.querySelector(s);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+let animGen = 0;   // 中断で +1：それ以前に始まった待ち（sleep）は解決させず、途中の演出をそこで止める
+const sleep = ms => { const g = animGen; return new Promise(r => setTimeout(() => { if (g === animGen) r(); }, ms)); };
 const V3 = THREE.Vector3;
 const TOOTH = { up: '内歯上がり', center: '内歯中央', down: '内歯下がり' };
 const STY = c => K.STYPES[c.stype];
@@ -6882,6 +6883,7 @@ async function startMatchBody(rematch, my) {
 
 async function runTurn() {
   setPred(0); syncDisp(); renderHUD();
+  const seq = matchSeq, dead = () => !running || seq !== matchSeq;   // 中断されたら、以後このターンは何もしない
   const temp = C.ai.temp[tutCtx ? tutCtx.diff : 'hard'];
   // 金蚉の宣告：カナブンがいる側は先に宣言する（CPU → プレイヤー。どちらの宣言も公開情報）
   if (st.f[1].kanaU > 0) { st.f[1].decl = K.cpuDeclare(st, 1, { temp }); renderHUD(); await KANA.say(1); }
@@ -6898,11 +6900,11 @@ async function runTurn() {
   if (!running) return;
   const acts = [pAct, cpuAct];
   const an = K.analyze(st, acts);
-  await revealActs(acts, an);
+  await revealActs(acts, an); if (dead()) return;
   const ctx = {};
-  if (an.tie) ctx.tieWinner = await mashGame(acts);
+  if (an.tie) { ctx.tieWinner = await mashGame(acts); if (dead() || ctx.tieWinner < 0) return; }
   const o = K.outcome(st, acts, ctx);
-  await animOutcome(o, acts);
+  await animOutcome(o, acts); if (dead()) return;
   const ns = K.applyOutcome(st, acts, o);
   const nm = i => i === 0 ? 'あなた' : OPP();
   const desc = i => `${K.CMD_LABEL[acts[i].cmd]}(気合${acts[i].kiai}/攻勢${o.pow[i]}${K.declaring(st.f[i]) ? (o.liar[i] ? '・宣言破り' : '・宣言通り') : ''})`;
@@ -8055,7 +8057,7 @@ $('#quitBtn').onclick = () => {
   openModal(`<h2>対戦を中断しますか？</h2><p class="pz-p">${tut ? '練習を中断して、講義の一覧に戻ります。' : '対戦を中断して、ホーム画面に戻ります。この対戦の結果は残りません。'}</p>
     <div class="pz-acts"><button class="gbtn" type="button" id="pzNo">続ける</button><button class="gbtn primary" type="button" id="pzYes">${tut ? '講義の一覧へ' : 'ホームに戻る'}</button></div>`);
   $('#pzNo').onclick = () => { $('#modal').hidden = true; };
-  $('#pzYes').onclick = () => { $('#modal').hidden = true; if (input) abortMatch(); else { pendingAbort = true; banner('中断します', 'blue', 700); } };
+  $('#pzYes').onclick = () => { $('#modal').hidden = true; if (running && st && !st.over) abortMatch(); };   // 演出の途中でもすぐ中断する
 };
 /* =====================================================================
    通信対戦（合言葉で部屋に入るフレンド戦）。Unity 版の KdtNet / KdtApp.Net と同じやりとり。
@@ -8378,9 +8380,15 @@ function netRematchReq(keep) { if (!net || oppLeft || netRematch.me) return; net
 
 function abortMatch() {
   pendingAbort = false;
-  if (input) input.cancel();
-  running = false;
-  ['#deck', '#reveal', '#mash', '#tutHint', '#hud', '#log'].forEach(x => { const e = $(x); if (e) e.hidden = true; });
+  running = false; matchSeq++; matchStarting = false;   // 進行中のターン処理は、以後の待ちで止まる（試合の状態を書き換えない）
+  animGen++; tweens.length = 0; koSlow++; timeScale = 1;   // 演出中の動き・待ちを打ち切る
+  if (input) input.cancel(); input = null;
+  if (declIn) declIn = null;
+  if (mashAbort) mashAbort();
+  ['#deck', '#reveal', '#mash', '#tutHint', '#hud', '#log', '#decl', '#declWait'].forEach(x => { const e = $(x); if (e) e.hidden = true; });
+  const bn = $('#banner'); bannerSeq++; bn.textContent = ''; bn.className = ''; $('#cutin').className = '';
+  ['#flash', '#speed', '#shade'].forEach(x => { $(x).style.opacity = 0; });
+  document.querySelectorAll('#popups > *, .fxw > *').forEach(e => e.remove());
   document.body.classList.remove('battle', 'tut-on');
   clearShot(); BGM.duck(false);
   const wasTut = !!tutCtx; tutCtx = null;
