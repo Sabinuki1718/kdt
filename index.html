@@ -4500,30 +4500,44 @@ const SP_ANIM = {
       if (T) { T.stop(); if (o.keep) T.fadeTo(1, 0.05); else T.unravel(0.45); }
       return T;
     };
+    // 一太刀ごとに一拍置く（振り抜いた構えのまま止まってから次へ）
     await slash(0, [1, 1], [-1, -1]);                    // 右上 → 左下
-    await sleep(120);
+    await sleep(450);
     await slash(1, [-1, 1], [1, -1], { d: 0.13 });       // 左上 → 右下
-    await sleep(120);
+    await sleep(450);
     await slash(2, [-1, -1], [1, 1], { d: 0.13, pw: 1.2, stop: 150 });   // 左下 → 右上
-    // ③ 交差する二閃で決める（間を置かずに）
+    // ③ 開いた大アゴのアップ → そのまま突進して交差する二閃 → 大アゴを閉じて着地
     await x.hush(220);
-    if (FX) speedLines(true);
-    const X1 = await slash(3, [-1, 1], [1, -1], { wind: 0.1, d: 0.1, stop: 90, w: 0.2, keep: true });
-    const X2 = await slash(4, [1, 1], [-1, -1], { wind: 0.08, d: 0.12, stop: 420, w: 0.24, pw: 1.8, keep: true, hit: { big: true, n: 50, fl: 0.5, sh: 1.4 } });
+    await P(A, { yaw: 0, hyaw: 0, roll: 0, head: 0.12, pitch: -0.04, crouch: 0.9, splay: 1.2, jaw: 1.2, off: x.reach(-0.5 * A.s) }, 0.3, EASE.out);
+    const close = () => { const c = A.wp(A.head).lerp(tipMid(), 0.45); return [V(c.x + f * 1.0 * A.s, c.y + 1.35 * A.s, c.z + 2.5 * A.s), V(c.x + f * 0.3 * A.s, c.y - 0.1 * A.s, c.z)]; };   // 開いた大アゴを斜め前から
+    setShot(close, 40); snapCam();
+    SE.charge(); if (FX) burstSparks(tipMid(), 16, GR, 0.4);
+    await tremble(A, 0.5, 0.8);
+    const L = 0.3 * A.s;
+    // 飛び込んだ瞬間、三連斬りと同じ斜め後ろ（少し寄り）へ切り替えて、X字が画面どおりに見えるように
+    setShot(t => { const [p, l] = shot(t); return [p.lerp(l, 0.3), l]; }, 30); snapCam();
+    if (FX) speedLines(true); SE.whoosh();
+    await P(A, { ...aim([-1, 1]), jaw: 1.2, lift: L, crouch: 0.2, off: x.reach(-0.2 * A.s) }, 0.16, EASE.out);   // 踏み切って飛び込む
+    const X1 = await slash(3, [-1, 1], [1, -1], { wind: 0.04, d: 0.1, stop: 90, w: 0.2, keep: true });
+    const X2 = await slash(4, [1, 1], [-1, -1], { wind: 0.07, d: 0.12, stop: 420, w: 0.24, pw: 1.8, keep: true, hit: { big: true, n: 50, fl: 0.5, sh: 1.4 } });
     speedLines(false);
-    await sleep(500);   // X字の残光
+    // 大アゴを閉じて着地
+    await P(A, { lift: 0, jaw: -0.05, yaw: 0, hyaw: 0, roll: 0, head: -0.05, pitch: 0.02, crouch: 1, splay: 1.3 }, 0.16, EASE.in);
+    SE.land(); shake(0.35); if (FX) burstDust(V(A.root.position.x, 0.02, A.root.position.z), 14, 1.0);
+    await P(A, { crouch: 0.6, splay: 1.0 }, 0.22, EASE.out);
+    await sleep(300);   // X字の残光
     if (X1) X1.unravel(0.4); if (X2) X2.unravel(0.48);
     // 斬り口に紫のX字の傷が残り、じわじわと蝕む
     if (!G) {
       setShot(() => { const pa = A.root.position, pd = D.root.position, cc = pa.clone().lerp(pd, 0.5), w = pa.distanceTo(pd) + 3 * S; return [V(cc.x - f * 0.2 * w, 0.45 * w + 0.5, cc.z + 1.05 * w + 0.5), V(cc.x, 0.35 * S, cc.z)]; }, 12); snapCam();
-      await Promise.all([twPose(D, { crouch: 1, splay: 1.3, head: -0.4, ant: -0.6, roll: 0.1 }, 0.25, EASE.out), P(A, { yaw: 0, hyaw: 0, roll: 0, pitch: 0, head: 0.1, jaw: 0.5, crouch: 0.5 }, 0.3, EASE.io)]);
+      await Promise.all([twPose(D, { crouch: 1, splay: 1.3, head: -0.4, ant: -0.6, roll: 0.1 }, 0.25, EASE.out), P(A, { yaw: 0, hyaw: 0, roll: 0, pitch: 0, head: 0.1, jaw: -0.05, crouch: 0.5 }, 0.3, EASE.io)]);
       if (FX) {
         const h = D.wp(D.head), u = 0.45 * D.s;
         trail(V(h.x - u, h.y + u, h.z), V(h.x + u, h.y - u, h.z), PU, 0.06, 1.8); trail(V(h.x - u, h.y - u, h.z), V(h.x + u, h.y + u, h.z), PU, 0.06, 1.8);
         const drip = x.every(90, () => burstSparks(D.wp(D.head), 3, PU, 0.35));
         await sleep(1500); x.stopEvery(drip);
       } else await sleep(900);
-    } else { await P(A, { yaw: 0, hyaw: 0, roll: 0, pitch: 0, head: 0.1, jaw: 0.5, crouch: 0.5 }, 0.3, EASE.io); await sleep(600); }
+    } else { await P(A, { yaw: 0, hyaw: 0, roll: 0, pitch: 0, head: 0.1, jaw: -0.05, crouch: 0.5 }, 0.3, EASE.io); await sleep(600); }
     if (leaves) leaves.stop(); if (FX) tintOff(0.8);
     await sleep(400);
   },
