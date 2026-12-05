@@ -317,10 +317,11 @@ body.lp #decl .dstep { display: none; }
 .mashbtn { cursor: pointer; font-family: var(--f-disp); font-weight: 900; font-size: 26px; padding: 14px; background: linear-gradient(#ffe38a, #c28a22); color: #1c1305; border: 2px solid #fff1c2; }
 .mashbtn:active { transform: scale(.97); }
 /* 通信対戦の競り合い：相手の連打数は最後まで分からないので、途中は勝ち負けを見せない → 待機 → 結果発表 */
-#mash.net .tug i { opacity: 0; transition: opacity .2s; }
-#mash.net.rev .tug i { opacity: 1; }
-#mash.net .tug::after { content: '相手の連打数は最後に発表'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: #d8c9a0; letter-spacing: .08em; }
-#mash.net.rev .tug::after { content: none; }
+/* 通信対戦はメーターを出さず、連打の回数だけを数える（相手の回数は最後に発表） */
+#mash.net .tug { display: none; }
+#mash.net .tugl { font-size: 24px; align-items: baseline; }
+#mash.net #mashT { font-size: 15px; color: var(--gray-t); }
+.mnote { margin: 0; text-align: center; font-family: var(--f-body); font-size: 12px; line-height: 1.5; color: #d8c9a0; }
 #mash.wait .mashbtn { filter: grayscale(.85) brightness(.6); pointer-events: none; }
 #mash.wait h3::after { content: ''; animation: mashDots 1.2s steps(4) infinite; }
 @keyframes mashDots { 0% { content: ''; } 25% { content: '・'; } 50% { content: '・・'; } 75% { content: '・・・'; } }
@@ -586,7 +587,7 @@ body.lp #reveal { width: min(640px, calc(100% - 24px)); gap: 8px; top: 58%; }
 body.lp .rcard { padding: 7px 10px; } body.lp .rcard .cmdn { font-size: 16px; } body.lp .rcard .skn { font-size: 11px; }
 body.lp .rcard .pw { font-size: 36px; } body.lp .pc { font-size: 10px; } body.lp .pc b { font-size: 11px; } body.lp #verdict { font-size: 13px; padding: 4px 8px; }
 body.lp .vs { font-size: 20px; }
-body.lp .mini { bottom: 8%; padding: 8px 12px; gap: 6px; } body.lp .mini h3 { font-size: 17px; } body.lp .mashbtn { font-size: 18px; padding: 8px; }
+body.lp .mini { bottom: 8%; padding: 8px 12px; gap: 6px; } body.lp .mini h3 { font-size: 17px; } body.lp .mashbtn { font-size: 18px; padding: 8px; } body.lp #mash.net .tugl { font-size: 18px; } body.lp .mnote { font-size: 11px; }
 body.lp #banner { font-size: clamp(28px, 6vw, 52px); top: 34%; }
 body.lp #cutin { height: 100px; top: 26%; } body.lp #cutin .c2 { font-size: clamp(30px, 6vw, 54px); }
 body.lp .icard { bottom: 10%; padding: 10px 14px; width: min(380px, calc(100% - 32px)); } body.lp .icard .inm { font-size: 22px; } body.lp .icard .ipow b { font-size: 26px; }
@@ -1106,6 +1107,7 @@ body.lp #tutHint { top: 92px; width: min(420px, 56%); padding: 5px 8px 5px 5px; 
     <h3>競り合い！</h3>
     <div class="tugl"><span id="mashP">あなた 0</span><span id="mashT">2.4</span><span id="mashC">CPU 0</span></div>
     <div class="tug"><i id="tugI"></i></div>
+    <p class="mnote" id="mashNote" hidden></p>
     <button class="mashbtn" id="mashBtn" type="button">連打！<span class="kh"> [Space]</span></button>
   </div>
   <!-- TITLE -->
@@ -6409,6 +6411,7 @@ function mashGame(acts) {
     const el = $('#mash'); el.hidden = false;
     el.classList.toggle('net', !!online); el.classList.remove('rev', 'wait');   // 通信対戦：途中は勝ち負けを見せない
     el.querySelector('h3').textContent = '競り合い！';
+    const note = $('#mashNote'); note.hidden = !online; note.textContent = '連打の回数で勝負！　相手の回数は最後に発表されます';
     $('#mashBtn').innerHTML = '連打！<span class="kh"> [Space]</span>';
     let p = 0, c = 0, done = false, cTaps = 0, final = false;   // p, c は表示用（加護の重み込み）。決着は連打数（taps / cTaps）を K.mashWinner に渡して決める
     const w0 = K.mashWeight(st.f[0]), w1 = K.mashWeight(st.f[1]);   // 金蚉の加護
@@ -6417,19 +6420,20 @@ function mashGame(acts) {
     setShot(t => { const cp = contactPt(); return [V(cp.x + Math.sin(t * 3) * 0.2, 0.4, 3.8), V(cp.x, 0.4, 0)]; }, 8);
     banner('競り合い！', 'gold', 900);
     const draw = () => {
-      $('#mashP').textContent = `あなた ${Math.floor(p)}`; $('#mashC').textContent = online && !final ? '相手 ？' : `${OPP()} ${Math.floor(c)}`;
-      if (online && !final) {   // 相手の数が分からないうちは、互角に押し合う姿だけ見せる
-        const j = Math.sin(gameNow() / 45) * 0.05; $('#tugI').style.left = '50%';
-        beetles[0].pose.off = 0.1 + j; beetles[1].pose.off = 0.1 + j;
+      if (online) {   // 通信対戦：メーターは出さず、連打の回数だけ。押し合いの姿は決着まで互角
+        $('#mashP').textContent = `あなた ${taps} 回`; $('#mashC').textContent = final ? `${OPP()} ${cTaps} 回` : '相手 ？ 回';
+        const j = netWin < 0 ? Math.sin(gameNow() / 45) * 0.05 : 0, bal = netWin < 0 ? 0 : netWin === 0 ? 0.8 : -0.8;
+        beetles[0].pose.off = 0.1 + j + bal * 0.35; beetles[1].pose.off = 0.1 + j - bal * 0.35;
         beetles.forEach(b => { b.pose.crouch = 1; b.pose.jaw = 0.05; });
         return;
       }
+      $('#mashP').textContent = `あなた ${Math.floor(p)}`; $('#mashC').textContent = `${OPP()} ${Math.floor(c)}`;
       const bal = (p - c) / (p + c + 6);
       $('#tugI').style.left = (50 + bal * 50) + '%';
       beetles[0].pose.off = 0.1 + bal * 0.35; beetles[1].pose.off = 0.1 - bal * 0.35;
       beetles.forEach(b => { b.pose.crouch = 1; b.pose.jaw = 0.05; });
     };
-    let taps = 0;
+    let taps = 0, netWin = -1;
     const tap = () => { if (done) return; p += w0; taps++; draw(); SE.tap(); if (taps % 3 === 0) burstChips(contactPt(), 2, 0.5); };
     mashTap = tap;
     let gone = false;
@@ -6447,7 +6451,7 @@ function mashGame(acts) {
         if (online) {   // 連打数を送り、サーバーが決めた勝者を出す
           net.send({ t: 'taps', turn: st.turn, n: taps }); netWaitSince = performance.now();
           el.classList.add('wait'); el.querySelector('h3').textContent = '通信待機中';   // ① 連打終了 → ② 相手の結果を待つ
-          $('#mashBtn').textContent = `あなたの連打 ${taps} 回　相手を待っています`;
+          $('#mashBtn').textContent = `あなたの連打 ${taps} 回　相手を待っています`; note.textContent = '相手の連打の回数を待っています';
           beetles.forEach(b => { b.pose.off = 0.1; });
           net.wait('res').then(async res => {
             if (gone) return;   // 待機中に試合を抜けた
@@ -6457,14 +6461,17 @@ function mashGame(acts) {
             // ③ 結果発表：相手の数をカウントアップしながら、押し合いの位置を動かす
             el.classList.remove('wait'); el.classList.add('rev'); el.querySelector('h3').textContent = '結果発表';
             $('#mashBtn').textContent = '…';
-            const tc = res.taps ? res.taps[1] : 0, me = res.taps ? res.taps[0] : taps; final = true; p = me * w0;
+            const tc = res.taps ? res.taps[1] : 0, me = res.taps ? res.taps[0] : taps; final = true;
+            const lost = me < taps && me < Math.ceil(C.mashTime * 20); taps = me;   // サーバーで数えた回数（通信が遅れて届かなかった分は数えられない）
             const dur = 900, r0 = performance.now();
             await new Promise(ok => { const f = () => { const k = Math.min(1, (performance.now() - r0) / dur), n = Math.round(tc * (1 - (1 - k) ** 2));
               if (n !== cTaps) { cTaps = n; c = n * w1; if (n % 2 === 0) SE.tap(); }
               draw(); k < 1 ? requestAnimationFrame(f) : ok(); }; f(); });
             if (gone) return;   // 発表中に試合を抜けた
             mashAbort = null;
-            cTaps = tc; c = tc * w1; draw();
+            cTaps = tc; c = tc * w1; netWin = w; draw();
+            const wt = [w0, w1].some(x => x !== 1) ? `金蚉の加護：${[w0, w1].map((x, i) => x !== 1 ? `${i ? OPP() : 'あなた'}の連打 ×${x}` : '').filter(Boolean).join('、')} で判定` : '';
+            note.textContent = [lost ? '通信の遅れで、あなたの連打の一部が届きませんでした' : '', wt, why].filter(Boolean).join('　／　') || (w === 0 ? '連打の回数で上回った！' : '連打の回数で上回られた…');
             $('#mashBtn').textContent = w === 0 ? '競り勝ち！' : '競り負け…';
             shake(0.6); burstChips(contactPt(), 8, 0.9);
             banner(w === 0 ? '競り勝った！' : '競り負けた…', w === 0 ? 'gold' : 'red', why ? 1300 : 900);
