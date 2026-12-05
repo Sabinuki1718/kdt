@@ -4542,8 +4542,14 @@ const SP_ANIM = {
     const s2 = bladeSlash(PU, -1); bk.keep.push(s2.grp);   // 左上 → 右下
     await x.hit(4, { pw: 1.8, col: PU, n: 50, fl: 0.5, sh: 1.4, stop: 380, big: true, at: D.wp(D.head), still: true });
     // 闇の中で相手を斬り抜けて背後へ。大アゴは閉じている（明けたときには背中合わせ・まだ宙にいる）
-    { const want = f * D.root.position.x + 1.5 * D.s + 1.7 * A.s, lim = 0.8 * STUMP_R - 1.6 * A.s; if (want > lim) { D.pose.off += want - lim; D.update(0); } }   // 相手が切り株の端に近いと背後に回れないので、闇の間に中央側へ寄せておく
     x.blink(); A.pose.jaw = -0.05; A.pose.crouch = 0.4; A.pose.head = 0; A.pose.lift = 0.8 * L; A.update(0);
+    {   // 着地点：前脚の先が切り株の縁に来るところまで斬り抜ける（大アゴは縁からはみ出してよい）。相手のすぐ後ろしか空いていなければ、闇の間に相手を中央側へ寄せる
+      const rx = A.root.position.x, ta = A.rig.legs.filter(l => l.pr === 'Fore').map(l => l.ta.getWorldPosition(new V3()));
+      const fx = Math.max(...ta.map(v => f * (v.x - rx))) + 0.4 * A.s, fz = Math.max(...ta.map(v => Math.abs(v.z))) + 0.1 * A.s;   // 前脚の先（跗節の付け根＋跗節の長さの目安）
+      const edge = Math.sqrt(Math.max(0, (0.98 * STUMP_R) ** 2 - fz * fz)) - fx, need = f * D.root.position.x + 1.5 * D.s + 1.7 * A.s;
+      if (need > edge) { D.pose.off += need - edge; D.update(0); }
+      A.pose.off = (f * edge - A.baseX) * f; A.update(0);
+    }
     x.cut('hero');   // 着地する攻撃側を正面から（背後に相手）
     await sleep(350);
     await Promise.all([s1.fade(0.3), s2.fade(0.36)]);
