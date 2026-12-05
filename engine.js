@@ -4,7 +4,7 @@
 'use strict';
 
 const CONFIG = {
-  ruleVer: 14,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
+  ruleVer: 15,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
   kiaiMax: 10,
   kiaiStart: 4,
   turnTime: 15,          // 秒
@@ -312,7 +312,7 @@ const SPECIALS = {
   daito: { name: '切々舞『紅』', ruby: 'きりきりまい・くれない', pow: 6, dmg: 32, fx: 'kiaiSwap', desc: '相手の気合を0にし、自分の気合を10にする。ガードされた場合は、この効果は発動しない。' },
   manado:     { name: '我こそは原初の王者', ruby: 'キング・オブ・ドルクス・ティタヌス', pow: 8, dmg: 38, fx: 'spWipe', desc: '相手の必殺ゲージを0にする。この効果だけは、ガードされても必殺同士で打ち負けても発動する。' },
   malay:      { name: '密林の呪縛', ruby: 'ジャングル・ホールド', pow: 8, dmg: 36, fx: 'drainHp', ratio: 0.5, desc: '与えたダメージの半分だけ、自分のHPを回復する。' },
-  kalimantan: { name: '密林の凶刃', ruby: 'ジャングル・ブレード', pow: 8, dmg: 30, fx: 'slip', slip: 10, turns: 3, desc: '命中時、3ターン 相手はターンの終わりにHPを10失う（重ねて当てると、残りターンが3に戻る）。' },
+  kalimantan: { name: '密林の凶刃', ruby: 'ジャングル・ブレード', pow: 8, dmg: 30, fx: 'slip', slipPct: 0.05, turns: 3, desc: '命中時、3ターン 相手はターンの終わりに最大HPの5%を失う（重ねて当てると、残りターンが3に戻る）。' },
   westermann: { name: '古豪の一撃', ruby: 'ソーク・クラブ', pow: 8, dmg: 34, fx: 'comboNext', mul: 1.4, turns: 2, desc: '命中時、2ターン 自分の技の威力1.4倍。' },
   vietnam:    { name: '熱帯の猛襲', ruby: 'トロピカル・ラッシュ', pow: 8, dmg: 33, fx: 'execute', th: 0.35, mul: 1.6, desc: '相手のHPが35%以下なら、威力1.6倍。' },
   chugoku:    { name: '炸裂拳', ruby: 'サクレツケン', pow: 7, dmg: 36, fx: 'sealCmd', turns: 3, desc: '命中時、相手の得意技を3ターン封印（使えない）。中央型が相手なら、最後に出した下がり技/上がり技を封印。' },
@@ -564,7 +564,7 @@ function outcomeCore(st, acts, ctx) {
         case 'tailwind': o.buffNext[i] = { takenMul: 1, pow: sp.powUp, turns: sp.turns || 1 }; note(i, sp.turns > 1 ? `攻勢 +${sp.powUp}（${sp.turns}T）` : `次ターン 攻勢 +${sp.powUp}`); break;
         case 'spSteal': o.spLoss[j] += sp.amt; o.spAfterBonus[i] += sp.amt; note(i, `必殺ゲージ +${sp.amt}%`); note(j, `必殺ゲージ -${sp.amt}%`, 1); break;
         case 'spWipe': o.spZero[j] = true; note(j, '必殺ゲージ 0%', 1); break;
-        case 'slip': o.slipNext[j] = { dmg: sp.slip, n: sp.turns }; note(j, `毎ターン HP -${sp.slip}（${sp.turns}T）`, 1); break;
+        case 'slip': { const sd = Math.max(1, Math.round(F[j].maxHp * sp.slipPct)); o.slipNext[j] = { dmg: sd, n: sp.turns }; note(j, `毎ターン HP -${sd}（最大HPの${Math.round(sp.slipPct * 100)}%・${sp.turns}T）`, 1); break; }
         case 'drainHp': { const hv = Math.round(o.dmg[j] * sp.ratio); o.heal[i] += hv; note(i, `HP +${hv}`); break; }
         case 'comboNext': o.buffNext[i] = { takenMul: 1, pow: 0, dmgMul: sp.mul, turns: sp.turns || 1 }; note(i, sp.turns > 1 ? `威力 ×${sp.mul}（${sp.turns}T）` : `次ターン 威力 ×${sp.mul}`); break;
         case 'sealCmd': {   // 得意技を封印。中央型（得意技なし）には最後に出した上がり/下がり技
