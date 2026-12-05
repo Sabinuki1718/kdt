@@ -4457,70 +4457,75 @@ const SP_ANIM = {
     if (x.aura) { x.aura.stop(); x.aura = null; } if (leaves) leaves.stop(); if (FX) tintOff(1.0);
     await sleep(900);
   },
-  // 密林の凶刃（約10秒・5連撃）：密林の闇に沈み、木の葉が舞う。低く構えた大アゴに毒々しい緑の光が宿り、左右から三度斬りつける。
-  //   一歩退いて深く溜め、交差する二閃で決める。斬り口には紫の傷が刻まれ、相手を蝕み続ける（このあと数ターン、HPが減る）
+  // 密林の凶刃（約10秒・5連撃）：密林の暗い緑に沈み、一歩退いて溜める。木の葉が舞う中、緑に光る大アゴで
+  //   右上→左下、左上→右下、左下→右上の順に三度斬りつけ、最後に交差する二閃で決める。斬り口には紫のX字の傷が残る（このあと数ターン、HPが減る）
+  //   斬る向きは、攻撃側の背後から見た画面の上下左右（カメラは背後から）
   async kalimantan(x) {
     const { A, D, P } = x, f = A.facing, FX = SPFX, S = Math.max(A.s, D.s), G = x.guarded;
     const GR = 0x7dff4a, PU = 0xb84aff;   // 刃の緑・傷の紫
     D.pose.still = 1;
-    if (FX) tintOn({ fog: 0x081a0a, sun: 0x9fe08a, sunI: 0.55, exp: 0.8, hemi: 0x1a3a14 }, 0.6);
-    const leaves = FX ? driftFx({ n: 80, rate: 16, life: [2.5, 3.5], size: [0.1, 0.18], cols: [0x2f6a1a, 0x4f8f2a, 0x1f4a12], tex: leafTex, normal: true, g: 0.15, drag: 0.8, sway: 0.8, spin: 2, spawn: (p, v) => { const m = mid(); p.set(m.x + (Math.random() - 0.5) * 6 * S, 2.5 * S + Math.random() * S, (Math.random() - 0.5) * 3 * S); v.set(0.1, -0.3, 0); } }) : null;
     const tipMid = () => { const t = jawTips(A); return t && t.length === 2 ? t[0].clone().add(t[1]).multiplyScalar(0.5) : A.wp(A.tip); };
-    const tipOf = i => () => { const t = jawTips(A); return t && t.length === 2 ? t[i] : A.wp(A.tip); };
-    // ① 低く構え、大アゴに緑の光を宿す
-    x.cut('jaw');
-    await P(A, { crouch: 0.9, splay: 1.1, head: -0.3, jaw: 0.85, ant: -0.3, pitch: -0.05 }, 0.35, EASE.out);
-    SE.charge();
-    if (FX) { x.aura = auraOn(A, GR, 0x1f4a12); for (let k = 0; k < 3; k++) setTimeout(() => trail(A.wp(A.head), tipMid(), GR, 0.04, 0.5), k * 180); }
-    await tremble(A, 0.6, 0.7);
-    if (x.aura) { x.aura.stop(); x.aura = null; }
+    // ① 密林の暗い緑に沈み、一歩退いて溜める
+    if (FX) tintOn({ fog: 0x081a0a, sun: 0x9fe08a, sunI: 0.55, exp: 0.8, hemi: 0x1a3a14 }, 0.6);
     x.cut('side');
-    // 斬りつけ：dir=+1 斜め下から／-1 斜め上から。相手の頭へ踏み込んで斬り、少し押し戻す
-    const swing = async (k, dir, o = {}) => {
-      const T = FX ? ribbonTrail(tipOf(dir > 0 ? 0 : 1), GR, o.w || 0.1, 26, { core: 0xe8ffd8 }) : null;
+    await P(A, { off: A.pose.off - 0.4 * A.s, crouch: 1, splay: 1.3, head: -0.35, pitch: -0.06, jaw: 0.9, ant: -0.3 }, 0.35, EASE.out);
+    x.cut('jaw');
+    SE.charge();
+    if (FX) { x.aura = auraOn(A, GR, 0x1f4a12); for (let k = 0; k < 3; k++) setTimeout(() => trail(A.wp(A.head), tipMid(), GR, 0.04, 0.5), k * 200); }
+    await tremble(A, 0.8, 1.0);
+    if (x.aura) { x.aura.stop(); x.aura = null; }
+    // ② 木の葉が舞う中、三度斬りつける。カメラは攻撃側の斜め後ろ・少し上から（相手が隠れないように）
+    const leaves = FX ? driftFx({ n: 80, rate: 16, life: [2.5, 3.5], size: [0.1, 0.18], cols: [0x2f6a1a, 0x4f8f2a, 0x1f4a12], tex: leafTex, normal: true, g: 0.15, drag: 0.8, sway: 0.8, spin: 2, spawn: (p, v) => { const m = mid(); p.set(m.x + (Math.random() - 0.5) * 6 * S, 2.5 * S + Math.random() * S, (Math.random() - 0.5) * 3 * S); v.set(0.1, -0.3, 0); } }) : null;
+    const shot = t => { const a = A.root.position, d = D.wp(D.head), R = 2.6 * A.s + 1.4 + 0.3 * Math.abs(d.x - a.x); return [V(a.x - f * 0.8 * R + f * t * 0.08, 1.9 * S + 0.7, a.z + 0.75 * R), V(d.x - f * 0.2 * D.s, d.y * 0.7, d.z)]; };
+    setShot(shot, 12); snapCam();
+    // 斬る向きの符号：yaw を足すと大アゴの先が画面の右へ、head を足すと上へ動く向き（このカメラの右方向で測る）
+    const [cp, cl] = shot(0), right = new V3().subVectors(cl, cp).cross(new V3(0, 1, 0)).normalize();
+    const probe = (k, v) => { const a0 = A.pose[k]; A.pose[k] = a0 + v; A.update(0); const q = tipMid(); A.pose[k] = a0; A.update(0); return q; };
+    A.update(0); const p0 = tipMid();
+    const ys = Math.sign(probe('yaw', 0.3).sub(p0).dot(right)) || 1, hs = Math.sign(probe('head', 0.3).y - p0.y) || 1;
+    // 構え：[横, 縦]＝[+1 画面右 / -1 左, +1 上 / -1 下]
+    const aim = ([h, v]) => ({ yaw: 0.45 * h * ys, hyaw: 0.35 * h * ys, roll: -0.15 * h * ys, head: 0.5 * v * hs, pitch: -0.05, crouch: v > 0 ? 0.35 : 0.75 });
+    const slash = async (k, from, to, o = {}) => {
+      const reach = x.reach(0.12 * D.s);
+      await P(A, { ...aim(from), off: reach - 0.25 * A.s }, o.wind || 0.12, EASE.out);   // 振りかぶる
+      const T = FX ? ribbonTrail(tipMid, GR, o.w || 0.16, 26, { core: 0xe8ffd8 }) : null;
       SE.whoosh();
-      const a = { ...A.pose }, r = x.reach(0.12 * D.s) - a.off;
-      const tg = dir > 0 ? { head: 0.5, pitch: -0.03, yaw: 0.45 * f, hyaw: 0.35 * f, roll: -0.2, crouch: 0.4 } : { head: -0.45, pitch: -0.18, yaw: -0.5 * f, hyaw: -0.35 * f, roll: 0.22, crouch: 0.7 };
-      await tw(o.d || 0.14, p => { A.pose.off = a.off + r * p; for (const key in tg) A.pose[key] = a[key] + (tg[key] - a[key]) * p; }, EASE.in);
+      const a = { ...A.pose }, b = { ...aim(to), off: reach }, d = o.d || 0.14;
+      const at = q => { for (const key in b) A.pose[key] = a[key] + (b[key] - a[key]) * q; };
+      await tw(d * 0.5, q => at(0.5 * q), EASE.in);
       if (FX && !G) burstSparks(D.wp(D.head), 12, PU, 0.6);
       await x.hit(k, { pw: o.pw || 1.0, col: GR, n: 22, fl: 0.2, sh: 0.6, stop: o.stop || 110, at: D.wp(D.head), still: true, ...(o.hit || {}) });
-      if (!G) { const o0 = D.pose.off, dd = Math.min(0.12 * D.s, x.room()); tw(0.2, p => { D.pose.off = o0 - dd * EASE.out(p); D.pose.roll = 0.3 * dir * Math.sin(p * Math.PI); }, EASE.lin); }
-      if (T) { T.stop(); T.unravel(0.4); }
+      if (!G) { const o0 = D.pose.off, dd = Math.min(0.1 * D.s, x.room()); tw(0.2, q => { D.pose.off = o0 - dd * EASE.out(q); D.pose.roll = 0.25 * (to[0] - from[0]) * 0.5 * Math.sin(q * Math.PI); }, EASE.lin); }
+      await tw(d * 0.5, q => at(0.5 + 0.5 * q), EASE.out);
+      if (T) { T.stop(); if (o.keep) T.fadeTo(1, 0.05); else T.unravel(0.45); }
+      return T;
     };
-    // ② 左右から三度
-    await swing(0, 1);
-    await swing(1, -1, { d: 0.12 });
-    x.cam('orbit', 1);
-    await swing(2, 1, { d: 0.11, stop: 140, pw: 1.2 });
-    // ③ 一歩退いて深く溜める（闇が深まり、刃の光が強まる）
-    x.cut('low');
-    await P(A, { off: A.pose.off - 0.4 * A.s, crouch: 1, splay: 1.3, head: -0.4, pitch: -0.08, yaw: -0.5 * f, hyaw: -0.4 * f, roll: 0.2, jaw: 0.9 }, 0.3, EASE.out);
-    if (FX) { darkStageOn(GR); x.aura = auraOn(A, GR, PU); }
-    await x.hush(250);
-    SE.charge();
-    await tremble(A, 0.7, 1.2);
-    if (x.aura) { x.aura.stop(); x.aura = null; }
-    // ④⑤ 交差する二閃。二閃目で最も重く止める
-    x.cut('side');
+    await slash(0, [1, 1], [-1, -1]);                    // 右上 → 左下
+    await sleep(120);
+    await slash(1, [-1, 1], [1, -1], { d: 0.13 });       // 左上 → 右下
+    await sleep(120);
+    await slash(2, [-1, -1], [1, 1], { d: 0.13, pw: 1.2, stop: 150 });   // 左下 → 右上
+    // ③ 交差する二閃で決める（間を置かずに）
+    await x.hush(220);
     if (FX) speedLines(true);
-    await swing(3, 1, { d: 0.1, stop: 90, w: 0.13 });
-    await swing(4, -1, { d: 0.12, stop: 420, w: 0.16, pw: 1.8, hit: { big: true, n: 50, fl: 0.5, sh: 1.4 } });
+    const X1 = await slash(3, [-1, 1], [1, -1], { wind: 0.1, d: 0.1, stop: 90, w: 0.2, keep: true });
+    const X2 = await slash(4, [1, 1], [-1, -1], { wind: 0.08, d: 0.12, stop: 420, w: 0.24, pw: 1.8, keep: true, hit: { big: true, n: 50, fl: 0.5, sh: 1.4 } });
     speedLines(false);
-    if (FX) darkStageOff(0.5);
-    // 斬り口に紫の傷が残り、じわじわと蝕む
+    await sleep(500);   // X字の残光
+    if (X1) X1.unravel(0.4); if (X2) X2.unravel(0.48);
+    // 斬り口に紫のX字の傷が残り、じわじわと蝕む
     if (!G) {
       setShot(() => { const pa = A.root.position, pd = D.root.position, cc = pa.clone().lerp(pd, 0.5), w = pa.distanceTo(pd) + 3 * S; return [V(cc.x - f * 0.2 * w, 0.45 * w + 0.5, cc.z + 1.05 * w + 0.5), V(cc.x, 0.35 * S, cc.z)]; }, 12); snapCam();
-      await twPose(D, { crouch: 1, splay: 1.3, head: -0.4, ant: -0.6, roll: 0.1 }, 0.25, EASE.out);
+      await Promise.all([twPose(D, { crouch: 1, splay: 1.3, head: -0.4, ant: -0.6, roll: 0.1 }, 0.25, EASE.out), P(A, { yaw: 0, hyaw: 0, roll: 0, pitch: 0, head: 0.1, jaw: 0.5, crouch: 0.5 }, 0.3, EASE.io)]);
       if (FX) {
         const h = D.wp(D.head), u = 0.45 * D.s;
-        trail(V(h.x - u, h.y + u, h.z), V(h.x + u, h.y - u, h.z), PU, 0.06, 1.6); trail(V(h.x - u, h.y - u, h.z), V(h.x + u, h.y + u, h.z), PU, 0.06, 1.6);
+        trail(V(h.x - u, h.y + u, h.z), V(h.x + u, h.y - u, h.z), PU, 0.06, 1.8); trail(V(h.x - u, h.y - u, h.z), V(h.x + u, h.y + u, h.z), PU, 0.06, 1.8);
         const drip = x.every(90, () => burstSparks(D.wp(D.head), 3, PU, 0.35));
-        await sleep(1400); x.stopEvery(drip);
+        await sleep(1500); x.stopEvery(drip);
       } else await sleep(900);
-    } else await sleep(600);
-    await P(A, { yaw: 0, hyaw: 0, roll: 0, pitch: 0, head: 0.1, jaw: 0.5, crouch: 0.5 }, 0.35, EASE.io);
+    } else { await P(A, { yaw: 0, hyaw: 0, roll: 0, pitch: 0, head: 0.1, jaw: 0.5, crouch: 0.5 }, 0.3, EASE.io); await sleep(600); }
     if (leaves) leaves.stop(); if (FX) tintOff(0.8);
-    await sleep(500);
+    await sleep(400);
   },
   // 古豪の一撃（約10秒・3連撃）：琥珀色の古い光の中、左右から軽く一打ずつ。力を溜めて大きく一回転する間は時が遅れ、
   //   カメラがぐるりと回り込む。横から渾身の一撃を叩き込んだ瞬間に時が戻り、相手は横へ吹き飛ぶ。最後に次の一撃へ力を溜める
