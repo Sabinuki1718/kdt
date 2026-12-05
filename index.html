@@ -4541,14 +4541,16 @@ const SP_ANIM = {
     SE.special(); SE.whoosh();
     const s2 = bladeSlash(PU, -1); bk.keep.push(s2.grp);   // 左上 → 右下
     await x.hit(4, { pw: 1.8, col: PU, n: 50, fl: 0.5, sh: 1.4, stop: 380, big: true, at: D.wp(D.head), still: true });
-    // 闇の中で振り抜き、大アゴを閉じる（明けたときには閉じている）
-    A.pose.jaw = -0.05; A.pose.crouch = 0.4; A.pose.off = x.reach(0.02 * D.s); A.pose.lift = 0.8 * L;
-    if (!G) { D.pose.off -= Math.min(0.12 * D.s, x.room()); D.pose.roll = 0.15; }
+    // 闇の中で相手を斬り抜けて背後へ。大アゴは閉じている（明けたときには背中合わせ・まだ宙にいる）
+    { const want = f * D.root.position.x + 1.5 * D.s + 1.7 * A.s, lim = 0.8 * STUMP_R - 1.6 * A.s; if (want > lim) { D.pose.off += want - lim; D.update(0); } }   // 相手が切り株の端に近いと背後に回れないので、闇の間に中央側へ寄せておく
+    x.blink(); A.pose.jaw = -0.05; A.pose.crouch = 0.4; A.pose.head = 0; A.pose.lift = 0.8 * L; A.update(0);
+    x.cut('hero');   // 着地する攻撃側を正面から（背後に相手）
     await sleep(350);
     await Promise.all([s1.fade(0.3), s2.fade(0.36)]);
     blackoutOff(bk);
     if (FX) { flash(0.35, 220); burstSparks(D.wp(D.head), 40, PU, 1.0); }
-    // 大アゴを閉じたまま着地
+    x.stumble(0.15 * D.s, 0.4);   // 斬られた相手はよろめく
+    // 突撃の勢いのまま、大アゴを閉じて着地
     await P(A, { lift: 0, jaw: -0.05, head: -0.05, pitch: 0.02, crouch: 1, splay: 1.3 }, 0.2, EASE.in);
     SE.land(); shake(0.35); if (FX) burstDust(V(A.root.position.x, 0.02, A.root.position.z), 14, 1.0);
     await P(A, { crouch: 0.6, splay: 1.0 }, 0.22, EASE.out);
