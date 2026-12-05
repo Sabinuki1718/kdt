@@ -3076,6 +3076,18 @@ function screenSlash(col = 0xffd24a, tilt = -0.32, grow = 0.14) {
   tw(grow, p => { const L = ww * 1.3 * EASE.out(p); core.scale.x = glow.scale.x = Math.max(0.01, L); }, EASE.lin);
   return { grp, fade(dd = 0.3) { return tw(dd, p => { core.material.opacity = 1 - p; glow.material.opacity = 0.45 * (1 - p); core.scale.y = hh * 0.035 * (1 - 0.7 * p); }, EASE.in).then(() => disposeObj(grp)); } };
 }
+// 刃形の一閃：中央が太く、両端が鋭く尖る（紡錘形）。screenSlash と同じく画面に貼りつく
+const bladeTex = (() => { const mk = blur => canvasTex(512, 96, (g, w, h) => { const c = h / 2, t = blur ? 0.42 : 0.36; if (blur) g.filter = 'blur(5px)'; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(blur ? 6 : 0, c); g.quadraticCurveTo(w / 2, c - h * t, w - (blur ? 6 : 0), c); g.quadraticCurveTo(w / 2, c + h * t, blur ? 6 : 0, c); g.closePath(); g.fill(); }); return { core: mk(false), glow: mk(true) }; })();
+function bladeSlash(col, sd, grow = 0.08) {   // sd：+1 / -1 で画面の対角線どちら向きか（四隅を指す）
+  const d = 2, hh = 2 * d * Math.tan(camera.fov * Math.PI / 360), ww = hh * camera.aspect, L = Math.hypot(ww, hh) * 0.92, tilt = sd * Math.atan2(hh, ww);
+  const grp = new THREE.Group(); scene.add(grp); tempObjs.push(grp);
+  const follow = () => { if (!grp.parent) return; grp.position.copy(camera.position).add(camera.getWorldDirection(new V3()).multiplyScalar(d)); grp.quaternion.copy(camera.quaternion); grp.rotateZ(tilt); requestAnimationFrame(follow); };
+  follow();
+  const mk = (map, hk, c, op) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false })); m.renderOrder = 1000; m.scale.set(0.01, hh * hk, 1); grp.add(m); return m; };
+  const glow = mk(bladeTex.glow, 0.16, col, 0.85), core = mk(bladeTex.core, 0.075, 0xf4e8ff, 1);
+  tw(grow, p => { const l = L * EASE.out(p); core.scale.x = Math.max(0.01, l); glow.scale.x = Math.max(0.01, l * 1.04); }, EASE.lin);
+  return { grp, fade(dd = 0.3) { return tw(dd, p => { core.material.opacity = 1 - p; glow.material.opacity = 0.85 * (1 - p); core.scale.y = hh * 0.075 * (1 - 0.8 * p); glow.scale.y = hh * 0.16 * (1 - 0.6 * p); }, EASE.in).then(() => disposeObj(grp)); } };
+}
 // 地面の輪（封印・結界）：r0→r1 へ縮む／広がる
 function floorRing(pos, r0, r1, col, dur, op = 0.6) {
   const m = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 64), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
@@ -4523,11 +4535,11 @@ const SP_ANIM = {
     const bk = blackoutOn();
     await sleep(160);
     SE.tap(); SE.whoosh();
-    const s1 = screenSlash(PU, 0.75, 0.07); bk.keep.push(s1.grp);    // 右上 → 左下
+    const s1 = bladeSlash(PU, 1); bk.keep.push(s1.grp);    // 右上 → 左下
     await x.hit(3, { pw: 1.0, col: PU, n: 22, fl: 0.2, sh: 0.6, stop: 90, at: D.wp(D.head), still: true });
     await sleep(110);
     SE.special(); SE.whoosh();
-    const s2 = screenSlash(PU, -0.75, 0.07); bk.keep.push(s2.grp);   // 左上 → 右下
+    const s2 = bladeSlash(PU, -1); bk.keep.push(s2.grp);   // 左上 → 右下
     await x.hit(4, { pw: 1.8, col: PU, n: 50, fl: 0.5, sh: 1.4, stop: 380, big: true, at: D.wp(D.head), still: true });
     // 闇の中で振り抜き、大アゴを閉じる（明けたときには閉じている）
     A.pose.jaw = -0.05; A.pose.crouch = 0.4; A.pose.off = x.reach(0.02 * D.s); A.pose.lift = 0.8 * L;
