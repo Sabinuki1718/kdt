@@ -4,11 +4,11 @@
 'use strict';
 
 const CONFIG = {
-  ruleVer: 12,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
+  ruleVer: 13,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
   kiaiMax: 10,
   kiaiStart: 4,
   turnTime: 15,          // 秒
-  turnTimeShort: 10,     // 選択時間短縮を受けた時
+  turnTimeShort: 5,      // 選択時間短縮を受けた時
   maxTurns: 30,          // ターン上限（1ターン最長約30秒 × 30 ＝ 約15分）。超えたら HP の割合で判定
   net: { reconnectGrace: 10, reconnectMax: 3 },   // 通信対戦：切断からの再接続猶予（秒/回）と、1試合で猶予を受けられる回数
   meterStepMs: 170,      // 目押しメーター 1目盛りの時間
@@ -251,7 +251,7 @@ const SKILLS = {
   // --- 下がり技：補助 ---
   kaeshi:       { name: '恨み返し',     type: 'down', pow: 2, dmg: 9,  tag: '高火力', fx: 'grudge', mul: 2, gikou: 160, desc: '通常の威力は低いが、前のターンに負けていると威力2倍（ガードされただけなら対象外）。' },
   kaifukuFuji:  { name: '気合挫き',     type: 'down', pow: 2, dmg: 12, tag: '妨害', fx: 'regenBlock', gikou: 180, desc: '命中した次ターン、相手の気合自然回復 -1。' },
-  jirashi:      { name: '焦らし押し', type: 'down', pow: 2, dmg: 12, tag: '妨害', fx: 'timeCut', gikou: 180, desc: '命中した次ターン、相手の選択時間 15秒→10秒。' },
+  jirashi:      { name: '焦らし押し', type: 'down', pow: 2, dmg: 12, tag: '妨害', fx: 'timeCut', gikou: 180, desc: '命中した次ターン、相手の選択時間 15秒→5秒。' },
   kihakuOshi:   { name: '気迫押し',     type: 'down', pow: 2, dmg: 13, tag: '自己強化', fx: 'spBoost', sp: 12, gikou: 180, desc: '命中時、自分の必殺ゲージ +12%。' },
   // --- 下がり技：カナブン（技巧140） ---
   midoriKago:   { name: '金蚉の加護',   type: 'down', pow: 2, powKana: 3, dmg: 13, tag: '自己強化', fx: 'kanaGuard', turns: 3, gikou: 140, desc: '命中時、カナブンを呼ぶ（3ターン）。いる間はこの技の攻勢 2→3、ガードの上から通るダメージ（攻勢で負けた時や必殺の貫通も含む）と攻勢負けの削りダメージを一切受けず、競り合いの連打が1.5倍。ただし気合の自然回復 -1。いる間に当てても残りターンは延びない（3ターンでいったん去る）。' },
@@ -277,7 +277,7 @@ const SKILLS = {
   kiaiKezuri:   { name: '気合削り', type: 'up',   pow: 3, dmg: 11, tag: '妨害', fx: 'drain1', amt: 2, gikou: 180, desc: '命中時、相手の残り気合 -2（連続で使うと -1、3回目以降は 0）。' },
   sukuiKuzushi: { name: 'すくい崩し',   type: 'up',   pow: 3, dmg: 9,  tag: '妨害', fx: 'spDrain', gikou: 140, desc: '命中時、相手の必殺ゲージ -20%。' },
   futokoro:     { name: '見切り投げ',   type: 'up',   pow: 2, dmg: 10, tag: '自己強化', fx: 'readUp', amt: 3, gikou: 160, desc: '相手が上がり技を出していたら、攻勢値 +3。' },
-  memai:        { name: '目眩まし投げ', type: 'up',   pow: 3, dmg: 10, tag: '妨害', fx: 'meterFast', gikou: 180, desc: '命中した次ターン、相手の目押しメーターが約20%速くなる。' },
+  memai:        { name: '目眩まし投げ', type: 'up',   pow: 4, dmg: 10, tag: '妨害', fx: 'meterFast', gikou: 180, desc: '命中した次ターン、相手の目押しメーターが約20%速くなる。' },
   koukaku:      { name: '甲冑固め',     type: 'up',   pow: 3, dmg: 10, tag: '自己強化', fx: 'brace', gikou: 140, desc: '使ったターン、受けるダメージ -30%（打ち負けても軽減）。' },
   guardBreak:   { name: '守り崩し',     type: 'up',   pow: 3, dmg: 12, tag: '対ガード', fx: 'guardKiai', gikou: 160, desc: '相手がガードしていたら、自分の気合 +2。' },
   hissatsuKasoku:{ name: '気迫の瞬撃', type: 'up',   pow: 3, dmg: 9,  tag: '自己強化', fx: 'spBoost', gikou: 160, desc: '命中時、自分の必殺ゲージ +20%。' },
