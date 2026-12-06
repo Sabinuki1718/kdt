@@ -304,7 +304,7 @@ body.lp #decl .dstep { display: none; }
 .pop.huge { font-size: 112px; color: #ffd84a; text-shadow: 0 4px 0 #000, 0 0 3px #000, 0 0 26px rgba(255,90,40,.9); animation: popHuge 1.3s ease-out forwards; }
 @keyframes popHuge { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2.2); } 10% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; transform: translate(-50%, -62%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -75%) scale(.95); } }
 .pop.chipd { font-size: 24px; color: #ffd9b8; }
-.pop.slip { font-size: 30px; color: #d9a8ff; }
+.pop.slip { font-size: 30px; color: #d9a8ff; } .pop.heal { font-size: 28px; color: #9dff7a; }
 .pop.txt { font-family: var(--f-disp); font-size: 22px; color: #bfe0ff; }
 .pop.txt.fx { color: #e3c2ff; font-size: 16px; }
 @keyframes pop { 0% { opacity: 0; transform: translate(-50%, -30%) scale(1.8); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -110%); } }
@@ -1257,7 +1257,7 @@ body.lp #tutHint { top: 92px; width: min(420px, 56%); padding: 5px 8px 5px 5px; 
 window.KDT_IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (window.THREE && (KDT_IOS || /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent))) THREE.ImageBitmapLoader = THREE.TextureLoader;
 </script>
-<script src="engine.js?v=15a"></script>
+<script src="engine.js?v=16"></script>
 <script>
 (() => {
 'use strict';
@@ -2355,13 +2355,22 @@ function applyHit(h, big = false, cls) {
   checkHalfBgm();
   popup(h.to, String(h.dmg), cls || (big ? 'big' : h.role === 'chip' ? 'chipd' : ''));
 }
-async function slipTick(i, dmg) {   // 傷のダメージ：紫の飛沫とともにHPが減る
+async function slipTick(i, dmg, heal = 0) {   // 傷のダメージ：紫の飛沫とともにHPが減る（吸収なら、吸い取った分だけ相手が緑の光とともに回復）
   const B = beetles[i], was = disp.hp[i];
   disp.hp[i] = Math.max(0, disp.hp[i] - dmg); renderHUD(); checkHalfBgm();
   if (was > 0 && disp.hp[i] <= 0) koPending = true;
   popup(i, String(dmg), 'slip');
-  if (B) { burstSparks(B.wp(B.head), 16, 0xb84aff, 0.6); twPose(B, { crouch: 1, head: -0.3 }, 0.12, EASE.out).then(() => twPose(B, Beetle.neutral(), 0.25)); }
+  const col = heal ? 0x7dff4a : 0xb84aff;
+  if (B) { burstSparks(B.wp(B.head), 16, col, 0.6); twPose(B, { crouch: 1, head: -0.3 }, 0.12, EASE.out).then(() => twPose(B, Beetle.neutral(), 0.25)); }
   SE.hit(0.5); shake(0.25);
+  if (heal) {
+    const j = 1 - i, H = beetles[j];
+    await sleep(250);
+    if (disp.hp[j] > 0) { disp.hp[j] = Math.min(st.f[j].maxHp, disp.hp[j] + heal); renderHUD(); }
+    popup(j, '+' + heal, 'heal');
+    if (H && B && SPFX) trail(B.wp(B.head), H.wp(H.head), col, 0.04, 0.6);
+    if (H) burstSparks(H.wp(H.head), 12, col, 0.5);
+  }
   await sleep(550);
 }
 function checkHalfBgm() { if (st && [0, 1].some(i => disp.hp[i] < st.f[i].maxHp * 0.5)) BGM.play('battle2'); }   // どちらかがHP50%を切ったら後半BGMへ
@@ -6195,7 +6204,7 @@ async function animOutcome(o, acts) {
     case 'specialGuarded': await animSpecial(l, { hits: hitsBy(l), guarded: true }); popup(w, 'ガード成功', 'txt'); banner('必殺を受け止めた！', 'blue', 1000); break;
   }
   (o.fx || []).forEach((e, k) => setTimeout(() => wipe(e.to, e.text, e.bad), k * 160));   // 効果は左右のワイプで表示
-  for (let i = 0; i < 2; i++) if (o.slip && o.slip[i] > 0) await slipTick(i, o.slip[i]);   // 傷：ターンの終わりにHPを失う
+  for (let i = 0; i < 2; i++) if (o.slip && o.slip[i] > 0) await slipTick(i, o.slip[i], (st.f[i].slip && st.f[i].slip.heal) || 0);   // 傷：ターンの終わりにHPを失う
   await sleep(250);
   clearShot();
   if (spPlayed) snapPoses(); else await resetPoses(0.35);
@@ -6295,7 +6304,8 @@ function renderHUD() {
     if (bf.takenMul && bf.takenMul > 1) chips += `<span class="chip db">ガード不可・被ダメージ +${pct(bf.takenMul)}%</span>`;
     if (f.debuff.meterFast) chips += '<span class="chip db">目押し加速</span>';
     if (f.debuff.timeCut) chips += `<span class="chip db">選択時間 ${C.turnTimeShort}秒</span>`;
-    if (f.slip && f.slip.n > 0) chips += `<span class="chip db">毎ターン HP -${f.slip.dmg}（残り${f.slip.n}T）</span>`;
+    if (f.slip && f.slip.n > 0) chips += `<span class="chip db">毎ターン HP -${f.slip.dmg}${f.slip.heal ? '（吸収・' : '（'}残り${f.slip.n}T）</span>`;
+    if (f.regenBlk > 0) chips += `<span class="chip db">気合回復 -1（残り${f.regenBlk}T）</span>`;
     const kb = f.charId === 'goto' ? ' blue' : '';
     if (f.kanaU > 0) chips += `<span class="chip kana${kb}">宣告（残り${f.kanaU}T）</span>` + (f.decl ? `<span class="chip spr">宣言：${declLabel(f.decl)}</span>` : '');
     if (f.kanaG > 0) chips += `<span class="chip kana${kb}">加護（残り${f.kanaG}T）</span>`;

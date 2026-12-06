@@ -4,7 +4,7 @@
 'use strict';
 
 const CONFIG = {
-  ruleVer: 15,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
+  ruleVer: 16,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
   kiaiMax: 10,
   kiaiStart: 4,
   turnTime: 15,          // 秒
@@ -308,10 +308,10 @@ const SPECIALS = {
   amami: { name: '黒潮の舞・雅', ruby: 'くろしおのまい・みやび', pow: 7, dmg: 32, fx: 'chipImmune', turns: 3, desc: '命中時、3ターン 攻勢負け時の削りダメージが無効。' },
   kagenui: { name: '天羽々斬', ruby: 'あめのはばきり', pow: 7, dmg: 33, fx: 'spRefund', refund: 69, retryPow: 3, desc: 'ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが99%から再開し、次のターン 攻勢 +3。' },
   okinawa: { name: 'ティンガーラ', ruby: 'てぃんがーら', pow: 7, dmg: 30, fx: 'shield', taken: 0.7, turns: 3, heal: 60, desc: '命中時、HPを60回復し、3ターンの間 受けるダメージ-30%。' },
-  okinoerabu: { name: '金毛一閃・世ノ主', ruby: 'きんもういっせん・よのぬし', pow: 7, dmg: 30, drain: 2, fx: 'regenBlock', desc: '命中時、相手の気合を2奪い、次のターンの自然回復も-1。' },
+  okinoerabu: { name: '金毛一閃・世ノ主', ruby: 'きんもういっせん・よのぬし', pow: 7, dmg: 30, drain: 2, fx: 'regenBlock', turns: 3, desc: '命中時、相手の気合を2奪い、3ターン 気合の自然回復も-1。' },
   daito: { name: '切々舞『紅』', ruby: 'きりきりまい・くれない', pow: 6, dmg: 32, fx: 'kiaiSwap', desc: '相手の気合を0にし、自分の気合を10にする。ガードされた場合は、この効果は発動しない。' },
   manado:     { name: '我こそは原初の王者', ruby: 'キング・オブ・ドルクス・ティタヌス', pow: 8, dmg: 38, fx: 'spWipe', desc: '相手の必殺ゲージを0にする。この効果だけは、ガードされても必殺同士で打ち負けても発動する。' },
-  malay:      { name: '密林の呪縛', ruby: 'ジャングル・ホールド', pow: 8, dmg: 36, fx: 'drainHp', ratio: 0.5, desc: '与えたダメージの半分だけ、自分のHPを回復する。' },
+  malay:      { name: '密林の呪縛', ruby: 'ジャングル・ホールド', pow: 8, dmg: 26, fx: 'leech', slip: 5, heal: 5, turns: 3, desc: '命中時、3ターン 相手はターンの終わりにHPを5吸い取られ、自分のHPが5回復する。' },
   kalimantan: { name: '密林の凶刃', ruby: 'ジャングル・ブレード', pow: 8, dmg: 30, fx: 'slip', slipPct: 0.05, turns: 3, desc: '命中時、3ターン 相手はターンの終わりに最大HPの5%を失う。' },
   westermann: { name: '古豪の一撃', ruby: 'ソーク・クラブ', pow: 8, dmg: 34, fx: 'comboNext', mul: 1.4, turns: 2, desc: '命中時、2ターン 自分の技の威力1.4倍。' },
   vietnam:    { name: '熱帯の猛襲', ruby: 'トロピカル・ラッシュ', pow: 8, dmg: 33, fx: 'execute', th: 0.35, mul: 1.6, desc: '相手のHPが35%以下なら、威力1.6倍。' },
@@ -387,7 +387,8 @@ function makeFighter(charId, upId, downId) {
     hist: { n: 0, cmd: {}, after: {}, kf: {} },   // これまでに出した行動の記録（公開情報）：回数・直前の行動ごとの次の行動・気合の入れ具合
     guardObs: { n: 0, g: 0 },   // 自分の必殺がMAXの時、相手がガードした回数（相手の癖の観察。公開情報）
     debuff: { meterFast: false, timeCut: false },
-    slip: null,   // 毎ターンの終わりに失うHP { dmg, n＝残りターン }（公開情報）
+    slip: null,   // 毎ターンの終わりに失うHP { dmg, n＝残りターン, heal＝吸い取った相手の回復量（吸収のときだけ） }（公開情報）
+    regenBlk: 0,  // 気合の自然回復 -1 が続く残りターン（このターンの分は含まない）（公開情報）
     kanaU: 0, kanaG: 0, decl: null, declObs: { n: 0, h: 0 },   // カナブン（宣告・加護）の残りターン、今ターンの宣言、宣言を守った回数（公開情報）
     buff: { takenMul: 1, pow: 0 },   // 必殺の固有効果による次ターンの補正（公開情報）
     stats: { specials: 0, dealt: 0 },
@@ -535,12 +536,17 @@ function outcomeCore(st, acts, ctx) {
     type: '', dmg: [0, 0], hit: [false, false], kiaiLoss: [0, 0], kiaiGain: [0, 0],
     regenPenalty: [0, 0], meterFast: [false, false], timeCut: [false, false], spLoss: [0, 0],
     heal: [0, 0], forceLock: [false, false], buffNext: [null, null], spAfterBonus: [0, 0], spGain: [0, 0], sealSp: [false, false], selfDmg: [0, 0],
-    guardOk: [false, false], spZero: [false, false], sealCmd: [null, null], chipImmuneNext: [0, 0], kanaNext: [null, null], kanaLeave: [false, false], liar: [false, false], toothSealNext: [0, 0], guardStockGain: [0, 0], slip: [0, 0], slipNext: [null, null], hits: [], notes: [], fx: [], winner: null, diff: Math.abs(an.pow[0] - an.pow[1]),
+    guardOk: [false, false], spZero: [false, false], sealCmd: [null, null], chipImmuneNext: [0, 0], kanaNext: [null, null], kanaLeave: [false, false], liar: [false, false], toothSealNext: [0, 0], guardStockGain: [0, 0], slip: [0, 0], slipNext: [null, null], regenBlkNext: [null, null], hits: [], notes: [], fx: [], winner: null, diff: Math.abs(an.pow[0] - an.pow[1]),
   };
   const F = st.f;
   // 効果の通知：画面のワイプ（o.fx）とログ（o.notes）の両方に載せる。文言は「項目 ±値」。bad＝受けた側に不利な効果
   const note = (side, text, bad) => { o.fx.push({ to: side, text, bad: !!bad }); o.notes.push(`${bshort(F[side])}：${text}`); };
-  for (let i = 0; i < 2; i++) if (F[i].slip && F[i].slip.n > 0) { o.slip[i] = F[i].slip.dmg; note(i, `HP -${F[i].slip.dmg}（傷・残り${F[i].slip.n}T）`, 1); }   // 前のターンまでに受けた傷：ターンの終わりにHPを失う
+  for (let i = 0; i < 2; i++) if (F[i].slip && F[i].slip.n > 0) {
+    const s = F[i].slip; o.slip[i] = s.dmg;
+    if (s.heal) { o.heal[1 - i] += s.heal; note(i, `HP -${s.dmg}（吸収・残り${s.n}T）`, 1); note(1 - i, `HP +${s.heal}（吸収）`); }   // 吸い取られた分だけ相手が回復
+    else note(i, `HP -${s.dmg}（傷・残り${s.n}T）`, 1);
+  }
+  for (let i = 0; i < 2; i++) if (F[i].regenBlk > 0) { o.regenPenalty[i] = 1; note(i, `気合回復 -1（残り${F[i].regenBlk}T）`, 1); }   // 前のターンまでに受けた、気合回復 -1 の続き   // 前のターンまでに受けた傷：ターンの終わりにHPを失う
   const addHit = (from, dmg, role, kind, soft) => {   // soft：ガードの上から通るダメージ（金蚉の加護で無効になる）
     const tb = F[1 - from].buff, tsk = skillOf(F[1 - from], acts[1 - from].cmd);
     const brace = tsk && tsk.fx === 'brace' ? (tsk.taken || 0.7) : 1;
@@ -565,6 +571,7 @@ function outcomeCore(st, acts, ctx) {
         case 'spSteal': o.spLoss[j] += sp.amt; o.spAfterBonus[i] += sp.amt; note(i, `必殺ゲージ +${sp.amt}%`); note(j, `必殺ゲージ -${sp.amt}%`, 1); break;
         case 'spWipe': o.spZero[j] = true; note(j, '必殺ゲージ 0%', 1); break;
         case 'slip': { const sd = Math.max(1, Math.round(F[j].maxHp * sp.slipPct)); o.slipNext[j] = { dmg: sd, n: sp.turns }; note(j, `毎ターン HP -${sd}（最大HPの${Math.round(sp.slipPct * 100)}%・${sp.turns}T）`, 1); break; }
+        case 'leech': o.slipNext[j] = { dmg: sp.slip, n: sp.turns, heal: sp.heal }; note(j, `毎ターン HP -${sp.slip}（吸収・${sp.turns}T）`, 1); note(i, `毎ターン HP +${sp.heal}（${sp.turns}T）`); break;
         case 'drainHp': { const hv = Math.round(o.dmg[j] * sp.ratio); o.heal[i] += hv; note(i, `HP +${hv}`); break; }
         case 'comboNext': o.buffNext[i] = { takenMul: 1, pow: 0, dmgMul: sp.mul, turns: sp.turns || 1 }; note(i, sp.turns > 1 ? `威力 ×${sp.mul}（${sp.turns}T）` : `次ターン 威力 ×${sp.mul}`); break;
         case 'sealCmd': {   // 得意技を封印。中央型（得意技なし）には最後に出した上がり/下がり技
@@ -577,7 +584,7 @@ function outcomeCore(st, acts, ctx) {
         case 'pushback': o.buffNext[j] = { takenMul: 1, pow: -2 }; note(j, '次ターン 攻勢 -2', 1); break;
         case 'taboo': o.selfDmg[i] += sp.selfDmg; note(i, `HP -${sp.selfDmg}`, 1); break;
         case 'kiaiSelf': o.kiaiGain[i] += sp.kiai; note(i, `気合 +${sp.kiai}`); break;
-        case 'regenBlock': o.regenPenalty[j] = 1; note(j, '次ターン 気合回復 -1', 1); break;
+        case 'regenBlock': o.regenPenalty[j] = 1; if (sp.turns > 1) { o.regenBlkNext[j] = sp.turns - 1; note(j, `気合回復 -1（${sp.turns}T）`, 1); } else note(j, '次ターン 気合回復 -1', 1); break;
         case 'chipImmune': o.chipImmuneNext[i] = sp.turns; note(i, `削りダメージ 無効（${sp.turns}T）`); break;
         case 'kiaiSwap': o.kiaiLoss[j] += CONFIG.kiaiMax; o.kiaiGain[i] += CONFIG.kiaiMax; note(i, `気合 ${CONFIG.kiaiMax}`); note(j, '気合 0', 1); break;
         case 'toothSeal': if (charOf(F[j]).tooth !== 'center') { o.toothSealNext[j] = sp.turns; note(j, `得意・省エネ補正 無効（${sp.turns}T）`, 1); } else if (sp.centerPow) { o.buffNext[j] = { takenMul: 1, pow: sp.centerPow, turns: sp.turns }; note(j, `攻勢 ${sp.centerPow}（${sp.turns}T）`, 1); } break;   // 中央型には代わりに攻勢を下げる
@@ -727,7 +734,8 @@ function applyOutcome(st, acts, o) {
     if (f.hp > 0 && o.heal[i]) f.hp = Math.min(f.maxHp, f.hp + o.heal[i]);
     if (f.hp > 0 && o.selfDmg[i]) f.hp = Math.max(1, f.hp - o.selfDmg[i]);   // 反動では倒れない
     if (o.slip[i]) f.hp = Math.max(0, f.hp - o.slip[i]);   // 傷：ターンの終わりに失う（これで倒れることもある）
-    { const s0 = st.f[i].slip; f.slip = o.slipNext[i] ? { ...o.slipNext[i] } : s0 && s0.n > 1 ? { dmg: s0.dmg, n: s0.n - 1 } : null; }
+    { const s0 = st.f[i].slip; f.slip = o.slipNext[i] ? { ...o.slipNext[i] } : s0 && s0.n > 1 ? { ...s0, n: s0.n - 1 } : null; }
+    f.regenBlk = o.regenBlkNext[i] != null ? o.regenBlkNext[i] : Math.max(0, (st.f[i].regenBlk || 0) - 1);
     f.spSealed = o.sealSp[i] ? +o.sealSp[i] : Math.max(0, (f.spSealed | 0) - 1);   // 必殺封印の残りターン
     f.cmdSeal = o.sealCmd[i] ? { ...o.sealCmd[i] } : f.cmdSeal && f.cmdSeal.n > 1 ? { cmd: f.cmdSeal.cmd, n: f.cmdSeal.n - 1 } : null;   // 技封印の残りターン
     if (a.cmd === 'up' || a.cmd === 'down') f.lastAtk = a.cmd;
