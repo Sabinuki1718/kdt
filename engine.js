@@ -169,7 +169,7 @@ const CHARS = {
               model: { mandLen: 1.34, curve: 0.11, headW: 1.07 } },
   mindanao: { name: 'ミンダナオオオヒラタ', epithet: '火山島の剛王', short: 'ミンダナオ', sci: 'Dorcus titanus mindanaoensis', range: 'フィリピン・ミンダナオ島',
               rating: 180, stype: 'balance', tooth: 'down', special: 'mindanao',
-              blurb: '癖のないバランス型の大型。火山の鳴動のごとき一撃で、相手の次の攻めを押し返す。',
+              blurb: '癖のないバランス型の大型で、いわばホンドヒラタの大型版。必殺を防がれてもゲージが60%から再開し、早めに次の一撃を狙える。',
               note: 'フィリピン南部、ミンダナオ島に分布する大型の亜種。内歯は下がりだが、他のフィリピン産亜種に比べると若干前方に付く傾向がある。',
               model: { mandLen: 1.3, curve: 0.12, headW: 1.06 } },
   westermann:{ name: 'ウェスターマンヒラタ（ドイサケット）', epithet: '山岳の古豪', short: 'ドイサケット', battleName: 'ウェスターマンヒラタ', battleShort: 'ウェスターマン', sci: 'Dorcus titanus westermanni', range: 'タイ北部（チェンマイ県ドイサケット）',
