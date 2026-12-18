@@ -1300,7 +1300,7 @@ body.lp #tutHint { top: 92px; width: min(420px, 56%); padding: 5px 8px 5px 5px; 
 window.KDT_IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (window.THREE && (KDT_IOS || /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent))) THREE.ImageBitmapLoader = THREE.TextureLoader;
 </script>
-<script src="engine.js?v=20a"></script>
+<script src="engine.js?v=20b"></script>
 <script>
 (() => {
 'use strict';
@@ -2672,7 +2672,7 @@ const SP_W = {
   tsushima: [1], sakishima: [0.07, 0.09, 0.09, 0.11, 0.11, 0.13, 0.15, 0.25], goto: [0.12, 0.25, 0.15, 0.18, 0.3], amami: [0.15, 0.2, 0.25, 0.4], kagenui: [0.25, 0.3, 0.45], okinawa: [0.1, 0.15, 0.12, 0.14, 0.17, 0.32],
   okinoerabu: [1], daito: wInc(8), manado: [0.12, 0.17, 0.19, 0.17, 0.35], malay: [0.15, 0.2, 0.25, 0.4], westermann: [0.15, 0.15, 0.7], vietnam: [0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.14, 0.5],
   chugoku: [0.1, ...Array(14).fill(0.035), 0.41], taiwan: [0.15, 0.15, 0.2, 0.5], unnan: [0.3, 0.7], tokunoshima: [1], iki: [1], taiwan: [0.15, 0.15, 0.2, 0.5], takara: [0.15, 0.2, 0.2, 0.45], nueva: [0.12, 0.14, 0.18, 0.16, 0.4],
-  westermannTak: [0.2, 0.2, 0.6], fasolt: wInc(6), miyazaki: [0.25, 0.3, 0.45], kyushu: [0.4, 0.6], aurora: [0.12, 0.15, 0.18, 0.55], mindanao: [0.15, 0.15, 0.7], hachijo: [0.15, 0.25, 0.6], kalimantan: [0.12, 0.14, 0.16, 0.18, 0.4],
+  westermannTak: [0.2, 0.2, 0.6], fasolt: wInc(6), miyazaki: [0.25, 0.3, 0.45], kyushu: [0.4, 0.6], aurora: [0.1, 0.12, 0.15, 0.08, 0.1, 0.45], mindanao: [0.15, 0.15, 0.7], hachijo: [0.15, 0.25, 0.6], kalimantan: [0.12, 0.14, 0.16, 0.18, 0.4],
 };
 function splitW(h, W) { const out = []; let left = h.dmg; W.forEach((w, i) => { const d = i === W.length - 1 ? left : Math.round(h.dmg * w); left -= d; out.push({ ...h, dmg: d }); }); return out; }
 // よく使う構え
@@ -2800,6 +2800,16 @@ function auraOn(B, col1, col2) {
   };
   requestAnimationFrame(step);
   return { stop(now) { on = false; if (now) { fade = 0; } } };
+}
+// 黒潮のオーラ：藍の闘気に、体のまわりを巡る幾筋もの潮の帯を重ねる
+function kuroshioOn(B) {
+  const au = auraOn(B, 0x0a30e0, 0x1c78ff), t0 = performance.now(), cols = [0x0a1c78, 0x0f3cb8, 0x0a1c78, 0x1c70e0, 0x0c2c98];
+  const T = cols.map((c, k) => ribbonTrail(() => {
+    const t = (performance.now() - t0) / 1000, up = Math.min(1, t / 0.7), a = t * (4.6 + 0.5 * k) + k * Math.PI * 2 / cols.length, r = (1.15 + 0.16 * (k % 3)) * B.s;
+    const m = B.wp(B.head).lerp(B.root.position, 0.55);
+    return new V3(m.x + Math.cos(a) * r * 1.5, B.root.position.y + (0.12 + up * (0.22 + 0.2 * k) + 0.14 * Math.sin(a * 2 + k)) * B.s, m.z + Math.sin(a) * r * 0.95);
+  }, c, 0.075 * B.s, 44, { normal: true, core: k === 3 ? 0x9fe4ff : 0x2a78f0 }));
+  return { stop() { au.stop(); T.forEach((q, k) => { q.stop(); q.unravel(0.6 + 0.06 * k); }); } };
 }
 /* ---- 暗転（照明を落とし、輪郭光だけ赤く残す）と、大アゴ先端の軌跡（リボン） ---- */
 let activeDark = null;
@@ -3996,7 +4006,7 @@ const SP_ANIM = {
     await sleep(1800);
   },
   // 黒潮の舞・雅（約10秒・4連撃）：藍の潮流を纏い、舞うように回りながら左右から挟む。回るたびに潮の帯が重なり、
-  //   最後は大きく二回転して渦の中心で挟み切り、大きく吹き飛ばす
+  //   最後は大きく二回転して渦の中心で挟み切り、大きく吹き飛ばす。舞い終えると黒潮のオーラに包まれる
   async amami(x) {
     const { A, D, P } = x, f = A.facing, FX = SPFX, S = Math.max(A.s, D.s), G = x.guarded;
     D.pose.still = 1;   // 相手の脚は最後まで動かさない（着地でもばたつかない）
@@ -4050,9 +4060,14 @@ const SP_ANIM = {
       await P(D, { crouch: 1, splay: 1.4, head: -0.45, ant: -0.6, sq: 0.92 }, 0.2, EASE.out);
     } else await x.knock(0);
     TR.forEach((T, i) => T.unravel(0.5 + 0.08 * i));
-    await P(A, { hyaw: 0, jaw: 0.4, head: 0.2, crouch: 0.3, ant: 0.6 }, 0.5, EASE.io);   // 舞い終えの見得
-    if (foam) foam.stop(); if (FX) tintOff(1.0);
-    await sleep(1300);
+    // 舞い終えの見得：黒潮のオーラが足元から湧き上がり、渦を巻いて体を包む
+    x.cut('hero'); SE.charge(); if (FX) tintOn({ fog: 0x06122c, sun: 0x7fb0ff, sunI: 0.45, exp: 0.78, hemi: 0x1c3c78 }, 0.5);
+    const kuro = FX ? kuroshioOn(A) : null; if (kuro) groundWave(V(A.root.position.x, 0.02, A.root.position.z), 3 * A.s, 0x3f8cff);
+    if (foam) foam.burst(40);
+    await P(A, { hyaw: 0, jaw: 0.4, head: 0.25, crouch: 0.3, ant: 0.6 }, 0.6, EASE.io);
+    await sleep(1900);
+    if (kuro) kuro.stop(); if (foam) foam.stop(); if (FX) tintOff(1.0);
+    await sleep(900);
   },
   // 天羽々斬（約10秒・3連撃）：舞台が闇に沈み、大アゴに神剣の白い光が宿る。動きは目にも止まらぬ速さで、
   //   斬りつける瞬間だけ時が止まるほど重い。左上→右下、右下→真横、左→右上と角度を変えた三太刀を一発ずつ叩き込み、最後の一太刀で大きく吹き飛ばす
@@ -5743,8 +5758,8 @@ const SP_ANIM = {
     if (feath) feath.stop(); if (FX) tintOff(1.0);
     await sleep(800);
   },
-  // 暁光覇断（約9秒・4連撃）：夜明け前の闇にオーロラの帯が揺らめく。下からの三連のすくい上げで相手を浮かせ、
-  //   夜が明けて辺りが金色に染まった瞬間、高く跳んで真上から叩き割る
+  // 暁光覇断（約10秒・6連撃）：夜明け前の闇にオーロラの帯が揺らめく。下からの三連のすくい上げで相手を浮かせ、
+  //   夜が明けて辺りが金色に染まった瞬間、挟み込んで地面を引きずり回し、叩きつけて跳ね返ったまま遠くへ吹き飛ばす
   async aurora(x) {
     const { A, D, P } = x, f = A.facing, FX = SPFX, S = Math.max(A.s, D.s), G = x.guarded;
     if (FX) tintOn({ fog: 0x0a0f2a, sun: 0x8a9cff, sunI: 0.45, exp: 0.82, hemi: 0x243060 }, 0.9);
@@ -5771,53 +5786,103 @@ const SP_ANIM = {
         if (k < 2) { const l0 = D.pose.lift; await tw(0.26, p => { D.pose.lift = l0 * (1 - p) + (0.45 + 0.25 * k) * D.s * Math.sin(p * Math.PI); D.pose.pitch = 0.3 * Math.sin(p * Math.PI); D.pose.roll = 0.2 * sd * Math.sin(p * Math.PI); }, EASE.lin); D.pose.lift = 0; D.pose.pitch = 0; D.pose.roll = 0; SE.land(); }
       } else await sleep(120);
     }
-    // ② 相手が高く舞い、夜が明ける
-    const H = 1.5 * D.s;
-    x.cut('wide');
-    if (!G) tw(0.45, p => { D.pose.lift = H * EASE.out(p); D.pose.pitch = 0.35 * p; }, EASE.lin);
-    await P(A, { crouch: 1, head: 0.1, pitch: 0.05, hyaw: 0, roll: 0, jaw: 0.5, off: x.reach(-0.35 * A.s) }, 0.22, EASE.out);
-    await x.hush(200);
+    // ② 夜が明ける。大アゴを開いて狙いを定める
+    D.pose.still = 1;
     if (sky) sky.off(0.5);
     if (FX) { tintOn({ fog: 0xb06a2c, sun: 0xffdf9a, sunI: 1.25, exp: 1.08, hemi: 0xc88a50 }, 0.5); x.aura = auraOn(A, 0xffc050, 0xffe8b0); }
     SE.cutin(); flash(0.35, 400);
-    x.cut('lowUp');
-    await P(A, { lift: 2.3 * A.s, crouch: 0, pitch: 0.4, head: 0.75, jaw: 0.35, fore: 0.8, off: x.reach(-0.1 * A.s) }, 0.42, EASE.out);
-    await sleep(260);   // 頂点で一拍
-    // ③ 覇断：真上から叩き割る
-    const Tf = FX ? ribbonTrail(() => A.wp(A.tip), 0xffd070, 0.2, 30, { core: 0xffffff }) : null;
-    speedLines(true); SE.whoosh();
-    await Promise.all([
-      P(A, { lift: 0, pitch: -0.15, head: -0.6, jaw: 0, fore: 0.1, crouch: 0.8, off: x.reach(0.2 * D.s) }, 0.1, EASE.in),
-      G ? sleep(0) : tw(0.1, p => { D.pose.lift = H * (1 - p * p); D.pose.pitch = 0.35 * (1 - p); }, EASE.lin),
-    ]);
+    x.cut('hero');
+    await P(A, { lift: 0, crouch: 0.85, splay: 1.2, head: 0.1, pitch: 0.03, hyaw: 0, roll: 0, jaw: 0.95, off: x.reach(-0.5 * A.s) }, 0.3, EASE.out);
+    await tremble(A, 0.35, 0.5); await x.hush(180);
+    // ③ 挟む：閉じた大アゴの先の中点が、相手の前胸の中心に来るように
+    const th = thoraxInfo(D, f), jS = Math.max(-0.4, jawForGap(A, (th ? th.w : 0.5 * D.s) + 0.03 * D.s)), Pc = th ? th.c : D.wp(D.head), a0 = { ...A.pose };
+    const tipMid = () => { A.update(0); A.root.updateMatrixWorld(true); const t = jawTips(A); return t && t.length === 2 ? t[0].clone().add(t[1]).multiplyScalar(0.5) : A.wp(A.tip); };
+    let hd = 0, offT = A.pose.off;
+    Object.assign(A.pose, { crouch: 0.4, jaw: jS, pitch: 0 });
+    for (let it = 0; it < 3; it++) {
+      let lo = -0.7, hi = 0.45;
+      for (let q = 0; q < 14; q++) { hd = (lo + hi) / 2; A.pose.head = hd; A.pose.off = offT; (tipMid().y > Pc.y) ? (hi = hd) : (lo = hd); }
+      A.pose.head = hd; offT += f * (Pc.x - tipMid().x); A.pose.off = offT;
+    }
+    Object.assign(A.pose, a0); A.update(0);
+    x.cut('side'); speedLines(true); SE.whoosh();
+    await P(A, { off: offT, crouch: 0.4, head: hd, pitch: 0, jaw: jS }, 0.1, EASE.in);
+    SE.grip(); SE.clamp();
+    await x.hit(3, { pw: 1.1, col: 0xffd070, n: 30, fl: 0.25, sh: 0.8, stop: 200, still: true });
+    speedLines(false);
+    let h = null;
+    if (!G) { h = grab(A, D, f, th ? th.c : null, 0); D.pose.held = 1; D.pose.idle = 0; }
+    // ④ 地面に押しつけたまま引きずる：いったん手前へ引き寄せ、弧を描いて一気に押し走る
+    const ay0 = A.pose.yaw, dy0 = D.pose.yaw, scars = [];
+    const scrape = () => {
+      const g = V(D.root.position.x, 0.01, D.root.position.z);
+      if (FX) { burstDust(g, 3, 0.9); burstSparks(g.clone().setY(0.06), 5, 0xffc860, 0.45); if (Math.random() < 0.4) burstChips(g, 2, 0.7); }
+      const last = scars[scars.length - 1];
+      if (!last || last.position.distanceTo(g) > 0.05 * S) { const cm = crater(g, 0.3 * S); cm.material.opacity = 0.7; if (last) { const d = V(g.x - last.position.x, 0, g.z - last.position.z); cm.rotation.z = Math.atan2(d.x, d.z); } cm.scale.set(0.3 * S, 0.65 * S, 1); scars.push(cm); }
+    };
+    const drag = async (yaw, dz, off, dur, ease) => {
+      const y0 = A.pose.yaw, z0 = A.pose.dz, o0 = A.pose.off, iv = x.every(45, scrape);
+      SE.strain(); A.pose.walk = 1; A.pose.wspd = 2.4;
+      await tw(dur, p => { const e = ease(p); A.pose.yaw = y0 + (yaw - y0) * e; A.pose.dz = z0 + (dz - z0) * e; A.pose.off = o0 + (off - o0) * e; A.pose.head = hd - 0.14; D.pose.yaw = dy0 + (A.pose.yaw - ay0); }, EASE.lin);
+      x.stopEvery(iv); A.pose.walk = 0;
+    };
+    await Promise.all([P(A, { head: hd - 0.14, crouch: 0.6 }, 0.14, EASE.in), h ? tw(0.14, p => { h.sink = 0.25 * D.s * EASE.in(p); }, EASE.lin) : sleep(0)]);
+    SE.thud(); shake(0.5); D.pose.sq = 0.92; x.cracks = [];
+    if (FX) { const c = crackDecal(V(D.root.position.x, 0.02, D.root.position.z), 2.0 * S, 'rgba(255,190,90,.9)'); c.grow(1); x.cracks.push(c); }
+    const rearRoom = Math.max(0, 0.8 * STUMP_R + f * A.root.position.x - 1.9 * A.s), back = Math.min(2.6 * A.s, rearRoom), oG = A.pose.off, room0 = x.room();
+    const Tg = FX ? ribbonTrail(() => D.wp(D.head).lerp(D.root.position, 0.5).setY(0.15 * S), 0xffc050, 0.12, 60) : null;
+    x.cam('high', 0);
+    await drag(ay0 + 0.75 * f, 0.9 * A.s, oG - back, 0.75, EASE.io);
+    await x.hit(4, { pw: 1.0, col: 0xffd070, n: 26, dust: 14, fl: 0.2, sh: 0.7, stop: 130, at: D.wp(D.head), still: true });
+    x.cam('side', 1); speedLines(true); SE.whoosh();
+    await drag(ay0, 0, oG + 0.15 * A.s - Math.min(0.75 * back, Math.max(0, 4.2 * D.s - room0)), 0.5, EASE.in);   // 大きい相手ほど手前で叩きつけ、吹き飛ぶ距離を残す
+    // ⑤ 走る勢いのまま持ち上げて叩きつける → 跳ね返って、そのまま遠くへ
+    await Promise.all([P(A, { head: hd + 0.42, pitch: 0.1, crouch: 0.2 }, 0.16, EASE.out), h ? tw(0.16, p => { h.sink = 0.25 * D.s * (1 - p); }, EASE.lin) : sleep(0)]);
+    D.pose.sq = 1; SE.whoosh();
+    await P(A, { head: hd - 0.22, pitch: -0.1, crouch: 0.8, splay: 1.3, jaw: jS }, 0.07, EASE.in);
+    if (h) { release(h); h = null; D.pose.held = 0; }
+    if (Tg) Tg.stop();
     if (x.aura) { x.aura.stop(); x.aura = null; }
     const g0 = V(D.root.position.x, 0.02, D.root.position.z), c1 = D.wp(D.head).lerp(D.root.position, 0.5);
     SE.special(); SE.crack();
-    if (!G) { D.pose.lift = 0; Object.assign(D.pose, { sq: 0.8, crouch: 1, splay: 1.5, head: -0.5, pitch: 0 }); }
+    if (!G) Object.assign(D.pose, { lift: -0.08 * D.s, pitch: 0, roll: 0, sq: 0.8, yaw: dy0 });
     if (FX) {
-      x.cracks = []; const cr = crackDecal(g0, 3.0 * S, 'rgba(255,190,90,.9)'); cr.grow(1); x.cracks.push(cr);
+      const cr = crackDecal(g0, 3.0 * S, 'rgba(255,190,90,.9)'); cr.grow(1); x.cracks.push(cr);
       groundWave(g0, 4.2 * S, 0xffd890); shockRing(c1, 4.2 * S, 0.35); burstSparks(c1, 110, 0xffc860, 2.2); burstDust(g0, 40, 2.4); burstChips(g0, 30, 1.8); x.lines(c1, 1.3 * S, 700); flash(0.7, 320);
     }
-    await x.hit(3, { pw: 2.1, col: 0xffd070, n: 70, fl: 0.7, sh: 1.9, stop: 620, big: true, at: c1, still: true });
-    speedLines(false); if (Tf) { Tf.stop(); Tf.unravel(0.7); }
-    if (G) await x.knock(0);
-    // ④ 朝日を背に、帝王が頭をもたげる
-    await Promise.all([P(A, { crouch: 0.3, head: 0.3, pitch: 0.05, jaw: 0.45, off: A.pose.off - 0.5 * A.s }, 0.5, EASE.io), G ? sleep(0) : P(D, { sq: 0.92, ant: -0.6 }, 0.4)]);
+    await x.hit(5, { pw: 2.1, col: 0xffd070, n: 70, fl: 0.7, sh: 1.9, stop: 560, big: true, at: c1, still: true });
+    speedLines(false);
+    if (Tg) Tg.unravel(0.7);
+    if (!G) {
+      setShot(() => { const pa = A.root.position, pd = D.root.position, c = pa.clone().lerp(pd, 0.5), w = pa.distanceTo(pd) + 3 * S; return [V(c.x - f * 0.2 * w, 0.45 * w + 0.6, c.z + 1.05 * w + 0.6), V(c.x, 0.35 * S, c.z)]; }, 12); snapCam();
+      D.pose.sq = 1; D.pose.lift = 0; SE.whoosh(); P(A, { head: 0.45, pitch: 0.12, jaw: 0.6, crouch: 0.2, lift: 0 }, 0.18, EASE.out);
+      const Tf = FX ? ribbonTrail(() => D.wp(D.head).lerp(D.root.position, 0.5), 0xffd070, 0.12, 34) : null;
+      const R = x.room(), bounce = async (d, hh, dur, spin) => { await x.knock(d, dur, { h: hh, spin, still: true }); D.pose.roll = 0; D.pose.lift = 0; SE.thud(); shake(0.6); if (FX) groundWave(V(D.root.position.x, 0.02, D.root.position.z), 2.2 * S, 0xffd890); };
+      const far = Math.min(R, 5 * D.s);
+      await bounce(far * 0.75, 1.7 * D.s, 0.78, Math.PI * 2);   // 叩きつけの反動で高く跳ね、回りながら飛ぶ
+      await bounce(far * 0.25, 0.4 * D.s, 0.34, 0);             // もう一度小さく跳ねて止まる
+      if (Tf) { Tf.stop(); Tf.unravel(0.5); }
+      await P(D, { crouch: 1, splay: 1.4, head: -0.45, ant: -0.6, sq: 0.92 }, 0.18, EASE.out);
+    }
+    scars.forEach(cm => removeLater(cm, 1.2));
+    // ⑥ 朝日を背に、帝王が頭をもたげる
+    await Promise.all([P(A, { crouch: 0.3, head: 0.3, pitch: 0.05, jaw: 0.45, off: A.pose.off - 0.3 * A.s }, 0.5, EASE.io), G ? sleep(0) : P(D, { sq: 0.92, ant: -0.6 }, 0.4)]);
     x.cut('hero'); x.unduck();
     await sleep(900); if (FX) tintOff(0.8);
     await sleep(300);
   },
-  // 燕返し（約8秒・2連撃）：夕凪の玄界灘。大アゴを上段に構え、静寂ののち一気に振り下ろす。
+  // 燕返し（約8秒・2連撃）：夕凪の玄界灘。大アゴを閉じて少し引き、斜に構える。静寂ののち一気に振り下ろす。
   //   かわしたと思った刃がその場で返り、下から斬り上げる。二筋の太刀が燕の尾のような V 字に残る
   async kyushu(x) {
     const { A, D, P } = x, f = A.facing, FX = SPFX, S = Math.max(A.s, D.s);
     if (FX) tintOn({ fog: 0x1c4250, sun: 0xffc08a, sunI: 0.8, exp: 0.92, hemi: 0x3a6a7a }, 0.9);
     const sea = FX ? driftFx({ n: 90, rate: 26, life: [1.6, 2.6], size: [0.02, 0.05], cols: [0xe8f8ff, 0xa8dcec], g: -0.05, drag: 0.1, sway: 0.5, twinkle: 5, spawn: (p, v) => { const m = mid(); p.set(m.x - f * 4 * S + (Math.random() - 0.5) * 3 * S, 0.1 + Math.random() * 1.6 * S, (Math.random() - 0.5) * 4 * S); v.set(f * (1.2 + Math.random()) * S, 0.1 * S, 0); } }) : null;
-    // ① 上段の構え
+    // ① 斜の構え：大アゴを閉じ、体を半身に開いて少し引く
     x.cut('wide'); x.duck();
-    await P(A, { off: x.reach(-0.9 * A.s), crouch: 0.55, splay: 1.1, pitch: 0.22, head: 0.6, jaw: 0.6, ant: -0.2, hyaw: 0.2 * f }, 0.9, EASE.io);
+    const jC = jawForGap(A, 0.1 * A.s);   // 大アゴの先がほぼ合わさる角度
+    await P(A, { off: x.reach(-1.05 * A.s), crouch: 0.7, splay: 1.1, pitch: 0.06, head: 0.22, jaw: jC, ant: -0.2, yaw: -0.5 * f, hyaw: -0.12 * f, roll: 0.1 * f, dz: 0 }, 0.9, EASE.io);
     await sleep(350);
-    x.cut('hero'); await sleep(1000);
+    setShot(t => { const h = A.wp(A.head); return [V(h.x + f * (0.5 - t * 0.12) * A.s, h.y + 0.75 * A.s, 2.9 * A.s + 0.6 - t * 0.15), V(h.x - f * 0.35 * A.s, h.y - 0.05 * A.s, 0)]; }, 12); snapCam(); await sleep(1100);   // 半身の構えが分かる斜め前から
     x.cut('victim'); if (!x.guarded) await P(D, { crouch: 0.6, head: 0.1, jaw: 0.4 }, 0.3); await sleep(350);
     x.cut('side'); await tremble(A, 0.4, 0.4); await x.hush(260);
     const c0 = D.wp(D.head).lerp(D.root.position, 0.35), R = 1.15 * S, z = c0.z + 0.35 * S;
@@ -5826,7 +5891,8 @@ const SP_ANIM = {
     const blade = (p0, p1, w, life) => { if (!FX) return; trail(p0, p1, 0xffffff, w, life); trail(p0.clone().add(V(0, 0.05 * S, 0)), p1.clone().add(V(0, 0.05 * S, 0)), 0x8fe0ff, w * 0.4, life * 1.2); };
     // ② 一の太刀：振り下ろし
     speedLines(true); SE.whoosh();
-    await P(A, { off: x.reach(0.15 * D.s), pitch: -0.1, head: -0.55, hyaw: -0.25 * f, roll: 0.15 * f, jaw: -0.05, crouch: 0.85 }, 0.07, EASE.in);
+    const yw = A.pose.yaw; A.pose.yaw = 0; A.update(0); const r1 = x.reach(0.15 * D.s); A.pose.yaw = yw; A.update(0);   // 踏み込みながら正面へ向き直る分を見込む
+    await P(A, { off: r1, yaw: 0, pitch: -0.1, head: -0.55, hyaw: -0.25 * f, roll: 0.15 * f, jaw: jC, crouch: 0.85 }, 0.07, EASE.in);
     blade(top, btm, 0.08, 1.6); SE.special();
     await x.hit(0, { pw: 1.4, col: 0xa8e8ff, n: 36, fl: 0.35, sh: 0.9, stop: 240, at: c0, still: true });
     speedLines(false);

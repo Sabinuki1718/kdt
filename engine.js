@@ -336,7 +336,7 @@ const SPECIALS = {
   fasolt:     { name: '飛燕の長牙', ruby: 'ティオヨプメチギ', pow: 8, dmg: 34, fx: 'tailwind', powUp: 2, turns: 2, desc: '命中時、2ターン 自分の攻勢値+2。' },
   miyazaki:   { name: '山姥切', ruby: 'やまんばきり', pow: 7, dmg: 30, fx: 'spRefund', refund: 60, retryPow: 1, desc: 'ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが90%から再開し、次のターン 攻勢 +1。' },
   kyushu:     { name: '燕返し', ruby: 'つばめがえし', pow: 7, dmg: 34, fx: 'spRefund', refund: 60, retryPow: 1, honorMul: 1.3, desc: '自分のHP割合が相手より低いと、威力1.3倍。ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが80%から再開し、次のターン 攻勢 +1。' },
-  aurora:     { name: '暁光覇断', ruby: 'オーロラ・ブレイカー', pow: 8, dmg: 36, fx: 'powCut', turns: 4, cutMin: 2, cutPow: -3, desc: '命中時、4ターン 相手の技のうち、技そのものの攻勢が2以上のものは攻勢 -3（内歯・体格などの補正は含まずに判定）。' },
+  aurora:     { name: '暁光覇断', ruby: 'オーロラ・イレイザー', pow: 8, dmg: 36, fx: 'powCut', turns: 4, cutMin: 2, cutPow: -3, desc: '命中時、4ターン 相手の技のうち、技そのものの攻勢が2以上のものは攻勢 -3（内歯・体格などの補正は含まずに判定）。' },
   mindanao:   { name: '大火山の脈動', ruby: 'ボルカニック・クエイク', pow: 8, dmg: 36, fx: 'spRefund', refund: 60, desc: 'ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが60%から再開する。' },
   hachijo:    { name: '影縫い連牙・三連', ruby: 'かげぬいれんが・さんれん', pow: 6, dmg: 33, drain: 1, spHalf: true, fx: 'tailwind', powUp: 2, turns: 2, desc: '命中時、相手の気合を1奪い、必殺ゲージを半分にする。さらに、2ターン 自分の攻勢値+2。' },
 };
