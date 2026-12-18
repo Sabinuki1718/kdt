@@ -1638,7 +1638,7 @@ function prepGLB(g) {
     d.baked = true;
   }
 }
-const MODEL_ALIAS = { kyushu: 'hondo', aurora: 'teiou' };   // 専用モデルができるまで、ほかの種のモデルを借りる（できたら行を消して models/<id>.json を置く）
+const MODEL_ALIAS = { aurora: 'teiou' };   // 専用モデルができるまで、ほかの種のモデルを借りる（できたら行を消して models/<id>.json を置く）
 function beetleGLB(id) {
   if (!gltfLoader) return Promise.reject(new Error('no loader'));
   if (MODEL_ALIAS[id]) return GLB_P[id] || (GLB_P[id] = beetleGLB(MODEL_ALIAS[id]).then(g => GLB_READY[id] = g));
