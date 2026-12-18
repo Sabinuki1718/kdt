@@ -135,7 +135,7 @@ const CHARS = {
   kyushu:   { name: 'ホンドヒラタ（九州北部）', epithet: '玄界の若武者', short: '九州北部', battleName: 'ホンドヒラタ', battleShort: 'ホンド', sci: 'Dorcus titanus pilifer', range: '日本（九州北部）',
               rating: 140, stype: 'balance', tooth: 'down', special: 'kyushu', spMod: { perTurn: 2, hurt: 2 },
               blurb: 'ツシマとホンドの中間の性能を持つ、癖のないバランス型の中型種。必殺は劣勢のときに威力が上がり、防がれてもゲージが80%から再開する。',
-              note: 'ホンドヒラタのうち、九州北部の個体群。ツシマヒラタに近い特徴を持つ、ツシマ系の本土集団とされる。',
+              note: 'ホンドヒラタのうち、九州北部の個体群。本州産よりもオオアゴが伸長しやすい傾向にあり、ツシマ系ホンドヒラタとも呼ばれている。',
               model: { mandLen: 1.05, curve: 0.14, headW: 1.0 } },
   okinawa:  { name: 'オキナワヒラタ', epithet: '美ら島ぬ守り手', short: 'オキナワ', sci: 'Dorcus titanus okinawanus', range: '日本（沖縄県・沖縄島及び周辺離島）',
               rating: 120, stype: 'stamina', tooth: 'down', special: 'okinawa', spMod: { perTurn: 10, hurt: 4 },
