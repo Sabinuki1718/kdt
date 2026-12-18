@@ -174,7 +174,7 @@ const CHARS = {
               model: { mandLen: 1.34, curve: 0.11, headW: 1.07 } },
   aurora:   { name: 'オーロラオオヒラタ', epithet: '暁の帝王', short: 'オーロラ', sci: 'Dorcus titanus imperialis', range: 'フィリピン・ルソン島東部（アウロラ州）',
               rating: 180, stype: 'balance', tooth: 'up', special: 'aurora',
-              blurb: '癖のないバランス型の内歯上がり大型種。必殺が決まれば、攻勢の高い技で手堅く押してくる相手の勢いを4ターンにわたって削ぐ。',
+              blurb: '攻勢頼みの構成を許さない、内歯上がりの大型種。必殺を通せば攻勢の高い技の勢いを封じ、気合を大きく込めるほかない状況へ追い込む。',
               note: 'フィリピン・ルソン島東部、アウロラ州産のフィリピンヒラタの通称。この産地の個体は内歯が上がる傾向がある。',
               model: { mandLen: 1.36, curve: 0.15, headW: 1.07, widthMul: 0.94 } },   // 全長はテイオウの9割（90mm相当）、幅はわずかに細く
   mindanao: { name: 'ミンダナオオオヒラタ', epithet: '火山島の剛王', short: 'ミンダナオ', sci: 'Dorcus titanus mindanaoensis', range: 'フィリピン・ミンダナオ島',
