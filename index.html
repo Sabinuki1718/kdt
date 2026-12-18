@@ -291,7 +291,8 @@ body.lp #decl .dstep { display: none; }
 #banner.blue { color: #b4d8ff; }
 #banner.sm { font-size: clamp(22px, 4.2vw, 44px); }
 @keyframes ban { 0% { opacity: 0; transform: scale(1.6); } 15% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(.98); } }
-#cutin { position: absolute; left: 0; right: 0; top: 28%; height: 170px; pointer-events: none; display: flex; flex-direction: column; justify-content: center; padding-inline: 8%; background: linear-gradient(90deg, transparent, rgba(0,0,0,.85) 20%, rgba(0,0,0,.85) 80%, transparent); border-top: 2px solid var(--special); border-bottom: 2px solid var(--special); opacity: 0; }
+/* 必殺名の帯。虫の顔に掛からないよう画面の下端に出す */
+#cutin { position: absolute; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); height: 150px; pointer-events: none; display: flex; flex-direction: column; justify-content: center; padding-inline: 8%; background: linear-gradient(90deg, transparent, rgba(0,0,0,.85) 20%, rgba(0,0,0,.85) 80%, transparent); border-top: 2px solid var(--special); border-bottom: 2px solid var(--special); opacity: 0; }
 #cutin.show { animation: cut 1.1s ease-out forwards; }
 #cutin.r { text-align: right; }
 #cutin .c1 { font-size: 14px; letter-spacing: .3em; color: var(--gold-hi); }
@@ -590,7 +591,7 @@ body.lp .rcard .pw { font-size: 36px; } body.lp .pc { font-size: 10px; } body.lp
 body.lp .vs { font-size: 20px; }
 body.lp .mini { bottom: 8%; padding: 8px 12px; gap: 6px; } body.lp .mini h3 { font-size: 17px; } body.lp .mashbtn { font-size: 18px; padding: 8px; } body.lp #mash.net .tugl { font-size: 18px; } body.lp .mnote { font-size: 11px; }
 body.lp #banner { font-size: clamp(28px, 6vw, 52px); top: 34%; }
-body.lp #cutin { height: 100px; top: 26%; } body.lp #cutin .c2 { font-size: clamp(30px, 6vw, 54px); }
+body.lp #cutin { height: 84px; bottom: calc(4px + env(safe-area-inset-bottom, 0px)); } body.lp #cutin .c1 { font-size: 11px; line-height: 1.3; } body.lp #cutin .c2 { font-size: clamp(26px, 5vw, 42px); } body.lp #cutin .c3 { font-size: 12px; line-height: 1.3; margin-top: 0; }
 body.lp .icard { bottom: 10%; padding: 10px 14px; width: min(380px, calc(100% - 32px)); } body.lp .icard .inm { font-size: 22px; } body.lp .icard .ipow b { font-size: 26px; }
 body.lp .icard .irow { font-size: 11px; } body.lp .icard .irow.sp { font-size: 13px; }
 body.lp .icard.mini { bottom: 12%; } body.lp .ivs { bottom: 24%; font-size: 52px; }
@@ -976,7 +977,6 @@ body.lp table.inf td:nth-child(1), body.lp table.inf td:nth-child(2), body.lp ta
 body.lp table.inf td:nth-child(3) { min-width: 7em; } body.lp table.inf td.d { min-width: 0; width: 46%; }
 body.lp .res-btns .gbtn { white-space: nowrap; font-size: 13px; padding-inline: 12px; }   /* 結果画面のボタンが2行に折れないように */
 body.lp #victory { align-items: flex-start; text-align: left; padding-left: 5%; padding-bottom: 8vh; } body.lp #victory .vwho { font-size: 34px; } body.lp #victory .vname { font-size: 18px; }   /* 勝った虫に文字を重ねない */
-body.lp #cutin { top: 34%; }
 body.lp .itabs { margin-bottom: 8px; } body.lp .itabs button { padding: 5px 14px; font-size: 12px; }
 body.lp .di-tooth { font-size: 12px; } body.lp .di-hp { font-size: 14px; }
 body.lp .mv-areas { gap: 6px; } body.lp .mv-area { padding: 4px 8px 6px; gap: 4px; } body.lp .mv-head { min-height: 32px; } body.lp .mv-h { font-size: 13px; }
