@@ -4,7 +4,7 @@
 'use strict';
 
 const CONFIG = {
-  ruleVer: 19,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
+  ruleVer: 20,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
   kiaiMax: 10,
   kiaiStart: 4,
   turnTime: 15,          // 秒
@@ -172,6 +172,11 @@ const CHARS = {
               blurb: '内歯中央の攻撃型大型。上下どちらでも重く、弱った相手を必殺の一撃で仕留めにかかる。',
               note: 'フィリピン・ルソン島北部の山岳地帯、ヌエバ・ビスカヤ州産のフィリピンヒラタの通称。ルソン島産は内歯位置の変異が大きい。',
               model: { mandLen: 1.34, curve: 0.11, headW: 1.07 } },
+  aurora:   { name: 'オーロラオオヒラタ', epithet: '暁の帝王', short: 'オーロラ', sci: 'Dorcus titanus imperialis', range: 'フィリピン・ルソン島東部（アウロラ州）',
+              rating: 180, stype: 'balance', tooth: 'up', special: 'aurora',
+              blurb: '癖のないバランス型の内歯上がり大型種。必殺が決まれば、攻勢の高い技で手堅く押してくる相手の勢いを4ターンにわたって削ぐ。',
+              note: 'フィリピン・ルソン島東部、アウロラ州産のフィリピンヒラタの通称。この産地の個体は内歯が上がる傾向がある。',
+              model: { mandLen: 1.36, curve: 0.15, headW: 1.07, widthMul: 0.94 } },   // 全長はテイオウの9割（90mm相当）、幅はわずかに細く
   mindanao: { name: 'ミンダナオオオヒラタ', epithet: '火山島の剛王', short: 'ミンダナオ', sci: 'Dorcus titanus mindanaoensis', range: 'フィリピン・ミンダナオ島',
               rating: 180, stype: 'balance', tooth: 'down', special: 'mindanao',
               blurb: '癖のないバランス型の大型で、いわばホンドヒラタの大型版。必殺を防がれてもゲージが60%から再開し、早めに次の一撃を狙える。',
@@ -331,6 +336,7 @@ const SPECIALS = {
   fasolt:     { name: '飛燕の長牙', ruby: 'ティオヨプメチギ', pow: 8, dmg: 34, fx: 'tailwind', powUp: 2, turns: 2, desc: '命中時、2ターン 自分の攻勢値+2。' },
   miyazaki:   { name: '山姥切', ruby: 'やまんばきり', pow: 7, dmg: 30, fx: 'spRefund', refund: 60, retryPow: 1, desc: 'ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが90%から再開し、次のターン 攻勢 +1。' },
   kyushu:     { name: '燕返し', ruby: 'つばめがえし', pow: 7, dmg: 34, fx: 'spRefund', refund: 60, retryPow: 1, honorMul: 1.3, desc: '自分のHP割合が相手より低いと、威力1.3倍。ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが80%から再開し、次のターン 攻勢 +1。' },
+  aurora:     { name: '暁光覇断', ruby: 'オーロラ・ブレイカー', pow: 8, dmg: 36, fx: 'powCut', turns: 4, cutMin: 2, cutPow: -3, desc: '命中時、4ターン 相手の技のうち、技そのものの攻勢が2以上のものは攻勢 -3（内歯・体格などの補正は含まずに判定）。' },
   mindanao:   { name: '大火山の脈動', ruby: 'ボルカニック・クエイク', pow: 8, dmg: 36, fx: 'spRefund', refund: 60, desc: 'ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが60%から再開する。' },
   hachijo:    { name: '影縫い連牙・三連', ruby: 'かげぬいれんが・さんれん', pow: 6, dmg: 33, drain: 1, spHalf: true, fx: 'tailwind', powUp: 2, turns: 2, desc: '命中時、相手の気合を1奪い、必殺ゲージを半分にする。さらに、2ターン 自分の攻勢値+2。' },
 };
@@ -394,6 +400,7 @@ function makeFighter(charId, upId, downId) {
     guardObs: { n: 0, g: 0 },   // 自分の必殺がMAXの時、相手がガードした回数（相手の癖の観察。公開情報）
     debuff: { meterFast: false, timeCut: false },
     slip: null,   // 毎ターンの終わりに失うHP { dmg, n＝残りターン, heal＝吸い取った相手の回復量（吸収のときだけ） }（公開情報）
+    powCut: null, // 技そのものの攻勢が min 以上の技の攻勢を pow だけ下げる { min, pow, n＝残りターン }（公開情報）
     regenBlk: 0,  // 気合の自然回復 -1 が続く残りターン（このターンの分は含まない）（公開情報）
     kanaU: 0, kanaG: 0, decl: null, declObs: { n: 0, h: 0 },   // カナブン（宣告・加護）の残りターン、今ターンの宣言、宣言を守った回数（公開情報）
     buff: { takenMul: 1, pow: 0 },   // 必殺の固有効果による次ターンの補正（公開情報）
@@ -435,6 +442,8 @@ function streakPow(n) { const t = CONFIG.streakPow; return n <= 0 ? 0 : t[Math.m
 function kiaiCost(f, act) { return Math.max(0, act.kiai - toothMod(f, act.cmd).save); }
 
 /* 金蚉の宣告：カナブンがいて、宣言した行動・気合どおりに出したか（目押しがずれたら嘘扱い） */
+/* 暁光覇断：技そのものの攻勢が高い技にかかる攻勢の低下（0＝なし） */
+function powCutOf(f, cmd) { const sk = skillOf(f, cmd); return f.powCut && sk && sk.pow >= f.powCut.min ? f.powCut.pow : 0; }
 function declaring(f) { return f.kanaU > 0 && !!f.decl; }
 function honest(f, a) { return declaring(f) && a.cmd === f.decl.cmd && a.kiai === f.decl.kiai; }
 function mashWeight(f) { return f.kanaG > 0 ? CONFIG.kanaMash : 1; }
@@ -463,6 +472,7 @@ function powerOf(st, i, acts) {
     if (tb) parts.push(['内歯', tb]);
     const sp = streakPow(streakFor(f, a.cmd));
     if (sp) parts.push(['連続', sp]);   // 同じ技を続けると攻勢が落ちる
+    { const pc = powCutOf(f, a.cmd); if (pc) parts.push(['暁光', pc]); }
     if (sk.fx === 'readDown' && oa.cmd === 'down') parts.push(['先読み', sk.amt || 3]);   // 先読み崩し：相手の下がり技を読む
     if (sk.fx === 'readUp' && oa.cmd === 'up') parts.push(['見切り', sk.amt || 3]);       // 見切り投げ：相手の上がり技を読む
     if (sk.fx === 'lowKiai' && a.kiai <= 1) parts.push(['奇襲', 3]);
@@ -543,7 +553,7 @@ function outcomeCore(st, acts, ctx) {
     type: '', dmg: [0, 0], hit: [false, false], kiaiLoss: [0, 0], kiaiGain: [0, 0],
     regenPenalty: [0, 0], meterFast: [false, false], timeCut: [false, false], spLoss: [0, 0],
     heal: [0, 0], forceLock: [false, false], buffNext: [null, null], spAfterBonus: [0, 0], spGain: [0, 0], sealSp: [false, false], selfDmg: [0, 0],
-    guardOk: [false, false], spZero: [false, false], sealCmd: [null, null], chipImmuneNext: [0, 0], kanaNext: [null, null], kanaLeave: [false, false], liar: [false, false], toothSealNext: [0, 0], guardStockGain: [0, 0], slip: [0, 0], slipNext: [null, null], regenBlkNext: [null, null], hits: [], notes: [], fx: [], winner: null, diff: Math.abs(an.pow[0] - an.pow[1]),
+    guardOk: [false, false], spZero: [false, false], sealCmd: [null, null], chipImmuneNext: [0, 0], kanaNext: [null, null], kanaLeave: [false, false], liar: [false, false], toothSealNext: [0, 0], guardStockGain: [0, 0], slip: [0, 0], slipNext: [null, null], regenBlkNext: [null, null], powCutNext: [null, null], hits: [], notes: [], fx: [], winner: null, diff: Math.abs(an.pow[0] - an.pow[1]),
   };
   const F = st.f;
   // 効果の通知：画面のワイプ（o.fx）とログ（o.notes）の両方に載せる。文言は「項目 ±値」。bad＝受けた側に不利な効果
@@ -590,6 +600,7 @@ function outcomeCore(st, acts, ctx) {
           if (cmd) { o.sealCmd[j] = { cmd, n: sp.turns }; note(j, `${CMD_LABEL[cmd]} 封印（${sp.turns}T）`, 1); }
           break;
         }
+        case 'powCut': o.powCutNext[j] = { min: sp.cutMin, pow: sp.cutPow, n: sp.turns }; note(j, `攻勢${sp.cutMin}以上の技 攻勢 ${sp.cutPow}（${sp.turns}T）`, 1); break;
         case 'sealSpecial': o.sealSp[j] = sp.turns || 1; note(j, `必殺 封印（${sp.turns || 1}T）`, 1); break;
         case 'pushback': o.buffNext[j] = { takenMul: 1, pow: -2 }; note(j, '次ターン 攻勢 -2', 1); break;
         case 'taboo': o.selfDmg[i] += sp.selfDmg; note(i, `HP -${sp.selfDmg}`, 1); break;
@@ -745,6 +756,7 @@ function applyOutcome(st, acts, o) {
     if (f.hp > 0 && o.selfDmg[i]) f.hp = Math.max(1, f.hp - o.selfDmg[i]);   // 反動では倒れない
     if (o.slip[i]) f.hp = Math.max(0, f.hp - o.slip[i]);   // 傷：ターンの終わりに失う（これで倒れることもある）
     { const s0 = st.f[i].slip; f.slip = o.slipNext[i] ? { ...o.slipNext[i] } : s0 && s0.n > 1 ? { ...s0, n: s0.n - 1 } : null; }
+    { const c0 = st.f[i].powCut; f.powCut = o.powCutNext[i] ? { ...o.powCutNext[i] } : c0 && c0.n > 1 ? { ...c0, n: c0.n - 1 } : null; }
     f.regenBlk = o.regenBlkNext[i] != null ? o.regenBlkNext[i] : Math.max(0, (st.f[i].regenBlk || 0) - 1);
     f.spSealed = o.sealSp[i] ? +o.sealSp[i] : Math.max(0, (f.spSealed | 0) - 1);   // 必殺封印の残りターン
     f.cmdSeal = o.sealCmd[i] ? { ...o.sealCmd[i] } : f.cmdSeal && f.cmdSeal.n > 1 ? { cmd: f.cmdSeal.cmd, n: f.cmdSeal.n - 1 } : null;   // 技封印の残りターン
@@ -965,7 +977,7 @@ function cpuLoadout(charId, rnd) {
 }
 
 const api = { CONFIG, CHARS, SKILLS, SPECIALS, RANKS, STYPES, CMD_LABEL, deriveAll, hpBonus, spFull, regenOf, totalPower, makeFighter, newBattle, allowedCmds, specialReady,
-  analyze, outcome, applyOutcome, cpuDecide, cpuLoadout, powerOf, charOf, skillOf, toothBonus, fitOf, toothMod,
+  analyze, outcome, applyOutcome, cpuDecide, cpuLoadout, powerOf, charOf, skillOf, toothBonus, fitOf, toothMod, powCutOf,
   streakFor, streakMul, streakPow, kiaiCost, baseDamage, specialDamage, clamp, cpuDeclare, honest, declaring, mashWeight, mashWinner, timeoutAct,
   opponentModel, expectedUtility, evalOne };   // 後ろの3つは CPU 思考の途中経過（移植の照合用）
 root.KDT = api;

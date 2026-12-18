@@ -1300,7 +1300,7 @@ body.lp #tutHint { top: 92px; width: min(420px, 56%); padding: 5px 8px 5px 5px; 
 window.KDT_IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (window.THREE && (KDT_IOS || /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent))) THREE.ImageBitmapLoader = THREE.TextureLoader;
 </script>
-<script src="engine.js?v=19a"></script>
+<script src="engine.js?v=20"></script>
 <script>
 (() => {
 'use strict';
@@ -1638,7 +1638,7 @@ function prepGLB(g) {
     d.baked = true;
   }
 }
-const MODEL_ALIAS = { kyushu: 'hondo' };   // 専用モデルができるまで、ほかの種のモデルを借りる（できたら行を消して models/<id>.json を置く）
+const MODEL_ALIAS = { kyushu: 'hondo', aurora: 'teiou' };   // 専用モデルができるまで、ほかの種のモデルを借りる（できたら行を消して models/<id>.json を置く）
 function beetleGLB(id) {
   if (!gltfLoader) return Promise.reject(new Error('no loader'));
   if (MODEL_ALIAS[id]) return GLB_P[id] || (GLB_P[id] = beetleGLB(MODEL_ALIAS[id]).then(g => GLB_READY[id] = g));
@@ -1808,8 +1808,8 @@ class Beetle {
   attachGLB(g) {
     if (this.disposed || this.glb) return;
     const m = THREE.SkeletonUtils.clone(g.scene), box = g.userData.box;
-    const tipX = 0.95 + this.L * 0.95, tailX = -2.03 * this.lm, k = (tipX - tailX) / (box.max.x - box.min.x);
-    m.rotation.y = Math.PI / 2; m.scale.setScalar(k); m.position.set(tipX - box.max.x * k, -box.min.y * k - 0.025 * (tipX - tailX), -(box.min.z + box.max.z) / 2 * k);   // 爪が天面に食い込み、跗節が接地して見えるくらいに下げる
+    const tipX = 0.95 + this.L * 0.95, tailX = -2.03 * this.lm, k = (tipX - tailX) / (box.max.x - box.min.x), w = CH[this.charId].model.widthMul || 1;   // w：幅だけの倍率（1未満で細身）
+    m.rotation.y = Math.PI / 2; m.scale.set(k * w, k, k); m.position.set(tipX - box.max.x * k, -box.min.y * k - 0.025 * (tipX - tailX), -(box.min.z + box.max.z) / 2 * k * w);   // 爪が天面に食い込み、跗節が接地して見えるくらいに下げる
     m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.userData.glb = true; if (o.material) o.material.envMapIntensity = 0.8; } });
     this.mixer = new THREE.AnimationMixer(m);
     if (g.userData.idle) { const a = this.mixer.clipAction(g.userData.idle); a.time = Math.random() * g.userData.idle.duration; a.play(); }
@@ -2672,7 +2672,7 @@ const SP_W = {
   tsushima: [1], sakishima: [0.07, 0.09, 0.09, 0.11, 0.11, 0.13, 0.15, 0.25], goto: [0.12, 0.25, 0.15, 0.18, 0.3], amami: [0.15, 0.2, 0.25, 0.4], kagenui: [0.25, 0.3, 0.45], okinawa: [0.1, 0.15, 0.12, 0.14, 0.17, 0.32],
   okinoerabu: [1], daito: wInc(8), manado: [0.12, 0.17, 0.19, 0.17, 0.35], malay: [0.15, 0.2, 0.25, 0.4], westermann: [0.15, 0.15, 0.7], vietnam: [0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.14, 0.5],
   chugoku: [0.1, ...Array(14).fill(0.035), 0.41], taiwan: [0.15, 0.15, 0.2, 0.5], unnan: [0.3, 0.7], tokunoshima: [1], iki: [1], taiwan: [0.15, 0.15, 0.2, 0.5], takara: [0.15, 0.2, 0.2, 0.45], nueva: [0.12, 0.14, 0.18, 0.16, 0.4],
-  westermannTak: [0.2, 0.2, 0.6], fasolt: wInc(6), miyazaki: [0.25, 0.3, 0.45], kyushu: [0.4, 0.6], mindanao: [0.15, 0.15, 0.7], hachijo: [0.15, 0.25, 0.6], kalimantan: [0.12, 0.14, 0.16, 0.18, 0.4],
+  westermannTak: [0.2, 0.2, 0.6], fasolt: wInc(6), miyazaki: [0.25, 0.3, 0.45], kyushu: [0.4, 0.6], aurora: [0.12, 0.15, 0.18, 0.55], mindanao: [0.15, 0.15, 0.7], hachijo: [0.15, 0.25, 0.6], kalimantan: [0.12, 0.14, 0.16, 0.18, 0.4],
 };
 function splitW(h, W) { const out = []; let left = h.dmg; W.forEach((w, i) => { const d = i === W.length - 1 ? left : Math.round(h.dmg * w); left -= d; out.push({ ...h, dmg: d }); }); return out; }
 // よく使う構え
@@ -3120,6 +3120,42 @@ function blackoutOff(st) {
 }
 // 画面を斜めに横切る光の一閃（カメラの前に置く板）。芯と残光の2枚
 const slashTex = canvasTex(256, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.45, 'rgba(255,255,255,.9)'); gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); const gx = g.createLinearGradient(0, 0, w, 0); gx.addColorStop(0, 'rgba(0,0,0,1)'); gx.addColorStop(0.08, 'rgba(0,0,0,0)'); gx.addColorStop(0.92, 'rgba(0,0,0,0)'); gx.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = gx; g.fillRect(0, 0, w, h); });
+// オーロラ：切り株の奥の空に垂れる光の幕（縦の筋が入った布のように波打つ）
+const auroraTex = canvasTex(512, 128, (g, w, h) => {
+  for (let x = 0; x < w; x++) {
+    const u = x / w * Math.PI * 2, a = 0.5 + 0.22 * Math.sin(u * 7 + 1) + 0.16 * Math.sin(u * 19) + 0.12 * Math.sin(u * 43 + 2), top = h * (0.05 + 0.18 * (0.5 + 0.5 * Math.sin(u * 5)));
+    const gr = g.createLinearGradient(0, top, 0, h);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.55, `rgba(255,255,255,${0.35 * a})`); gr.addColorStop(0.88, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(x, top, 1, h - top);
+  }
+});
+function auroraOn(S) {
+  const grp = new THREE.Group(); scene.add(grp); tempObjs.push(grp);
+  const N = 72, lo = [0x10ff70, 0x10c8c0, 0x30ff90], hi = [0x5030ff, 0xa030ff, 0xff30a0];
+  const sheets = lo.map((c, k) => {
+    const geo = new THREE.PlaneGeometry(30, 5.5 + k, N, 6), pos = geo.attributes.position, col = new Float32Array(pos.count * 3), a = new THREE.Color(c), b = new THREE.Color(hi[k]), m = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) { m.copy(b).lerp(a, Math.min(1, (1 - (pos.getY(i) / (5.5 + k) + 0.5)) * 1.5)); col.set([m.r, m.g, m.b], i * 3); }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const me = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: auroraTex, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    me.position.set((k - 1) * 3, 4.2 + 0.7 * k, -7 - 1.2 * k); me.renderOrder = -1; grp.add(me);
+    return { me, base: pos.array.slice() };
+  });
+  let on = true, fade = 0, t = 0, last = performance.now(), dOut = 0.5;
+  const step = () => {
+    if (!grp.parent) return;
+    const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+    fade = on ? Math.min(1, fade + dt / 1.1) : fade - dt / dOut;
+    if (fade <= 0 && !on) { disposeObj(grp); return; }
+    sheets.forEach(({ me, base }, k) => {
+      const p = me.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) { const x = base[i * 3]; p.array[i * 3] = x + 0.5 * Math.sin(x * 0.7 + t * 0.8 + k); p.array[i * 3 + 1] = base[i * 3 + 1] + 0.5 * Math.sin(x * 0.45 + t * 1.1 + k * 2); p.array[i * 3 + 2] = 1.1 * Math.sin(x * 0.55 - t * 1.2 + k * 1.7); }
+      p.needsUpdate = true; me.material.opacity = fade * (0.4 + 0.1 * Math.sin(t * 2.2 + k * 2));
+    });
+    requestAnimationFrame(step);
+  };
+  step();
+  return { off(d = 0.5) { on = false; dOut = d; } };
+}
 function screenSlash(col = 0xffd24a, tilt = -0.32, grow = 0.14) {
   const d = 2, hh = 2 * d * Math.tan(camera.fov * Math.PI / 360), ww = hh * camera.aspect;
   const grp = new THREE.Group(); scene.add(grp); tempObjs.push(grp);
@@ -5707,6 +5743,70 @@ const SP_ANIM = {
     if (feath) feath.stop(); if (FX) tintOff(1.0);
     await sleep(800);
   },
+  // 暁光覇断（約9秒・4連撃）：夜明け前の闇にオーロラの帯が揺らめく。下からの三連のすくい上げで相手を浮かせ、
+  //   夜が明けて辺りが金色に染まった瞬間、高く跳んで真上から叩き割る
+  async aurora(x) {
+    const { A, D, P } = x, f = A.facing, FX = SPFX, S = Math.max(A.s, D.s), G = x.guarded;
+    if (FX) tintOn({ fog: 0x0a0f2a, sun: 0x8a9cff, sunI: 0.45, exp: 0.82, hemi: 0x243060 }, 0.9);
+    const sky = FX ? auroraOn(S) : null;
+    x.cut('wide'); x.duck(); SE.charge();
+    await P(A, { off: x.reach(-0.7 * A.s), crouch: 1, splay: 1.2, head: -0.3, pitch: -0.06, jaw: 0.7, ant: 0.4 }, 0.9, EASE.io);
+    await sleep(500);
+    x.cut('hero'); await tremble(A, 0.5, 0.5); await sleep(250);
+    // ① 三連のすくい上げ：色を変えながら、回を追うごとに高く
+    const cols = [0x4affb0, 0x58b8ff, 0xd070ff];
+    for (let k = 0; k < 3; k++) {
+      const sd = k % 2 ? -1 : 1;
+      x.cam(k === 1 ? 'lowUp' : 'side', k);
+      await P(A, { crouch: 1, head: -0.5, pitch: -0.08, hyaw: 0.35 * sd, roll: 0.15 * sd, jaw: 0.75, off: x.reach(-0.25 * A.s), lift: 0 }, k ? 0.16 : 0.1, EASE.out);
+      await sleep(70);
+      const T = FX ? ribbonTrail(() => A.wp(A.tip), cols[k], 0.13, 26, { core: 0xffffff }) : null;
+      SE.whoosh(); speedLines(true);
+      await P(A, { off: x.reach(0.15 * D.s), crouch: 0.15, head: 0.55, pitch: 0.25 + 0.05 * k, hyaw: -0.25 * sd, roll: -0.12 * sd, jaw: -0.04 }, 0.07, EASE.in);
+      const c = D.wp(D.head).lerp(D.root.position, 0.4);
+      if (FX) { shockRing(c, (1.8 + 0.4 * k) * S, 0.2); burstSparks(c, 30 + 12 * k, cols[k], 1.2 + 0.2 * k); }
+      await x.hit(k, { pw: 1.1 + 0.15 * k, col: cols[k], n: 26 + 6 * k, fl: 0.2 + 0.05 * k, sh: 0.6 + 0.2 * k, stop: 110 + 50 * k, at: c, still: true });
+      speedLines(false); if (T) { T.stop(); T.unravel(0.5); }
+      if (!G) {
+        if (k < 2) { const l0 = D.pose.lift; await tw(0.26, p => { D.pose.lift = l0 * (1 - p) + (0.45 + 0.25 * k) * D.s * Math.sin(p * Math.PI); D.pose.pitch = 0.3 * Math.sin(p * Math.PI); D.pose.roll = 0.2 * sd * Math.sin(p * Math.PI); }, EASE.lin); D.pose.lift = 0; D.pose.pitch = 0; D.pose.roll = 0; SE.land(); }
+      } else await sleep(120);
+    }
+    // ② 相手が高く舞い、夜が明ける
+    const H = 1.5 * D.s;
+    x.cut('wide');
+    if (!G) tw(0.45, p => { D.pose.lift = H * EASE.out(p); D.pose.pitch = 0.35 * p; }, EASE.lin);
+    await P(A, { crouch: 1, head: 0.1, pitch: 0.05, hyaw: 0, roll: 0, jaw: 0.5, off: x.reach(-0.35 * A.s) }, 0.22, EASE.out);
+    await x.hush(200);
+    if (sky) sky.off(0.5);
+    if (FX) { tintOn({ fog: 0xb06a2c, sun: 0xffdf9a, sunI: 1.25, exp: 1.08, hemi: 0xc88a50 }, 0.5); x.aura = auraOn(A, 0xffc050, 0xffe8b0); }
+    SE.cutin(); flash(0.35, 400);
+    x.cut('lowUp');
+    await P(A, { lift: 2.3 * A.s, crouch: 0, pitch: 0.4, head: 0.75, jaw: 0.35, fore: 0.8, off: x.reach(-0.1 * A.s) }, 0.42, EASE.out);
+    await sleep(260);   // 頂点で一拍
+    // ③ 覇断：真上から叩き割る
+    const Tf = FX ? ribbonTrail(() => A.wp(A.tip), 0xffd070, 0.2, 30, { core: 0xffffff }) : null;
+    speedLines(true); SE.whoosh();
+    await Promise.all([
+      P(A, { lift: 0, pitch: -0.15, head: -0.6, jaw: 0, fore: 0.1, crouch: 0.8, off: x.reach(0.2 * D.s) }, 0.1, EASE.in),
+      G ? sleep(0) : tw(0.1, p => { D.pose.lift = H * (1 - p * p); D.pose.pitch = 0.35 * (1 - p); }, EASE.lin),
+    ]);
+    if (x.aura) { x.aura.stop(); x.aura = null; }
+    const g0 = V(D.root.position.x, 0.02, D.root.position.z), c1 = D.wp(D.head).lerp(D.root.position, 0.5);
+    SE.special(); SE.crack();
+    if (!G) { D.pose.lift = 0; Object.assign(D.pose, { sq: 0.8, crouch: 1, splay: 1.5, head: -0.5, pitch: 0 }); }
+    if (FX) {
+      x.cracks = []; const cr = crackDecal(g0, 3.0 * S, 'rgba(255,190,90,.9)'); cr.grow(1); x.cracks.push(cr);
+      groundWave(g0, 4.2 * S, 0xffd890); shockRing(c1, 4.2 * S, 0.35); burstSparks(c1, 110, 0xffc860, 2.2); burstDust(g0, 40, 2.4); burstChips(g0, 30, 1.8); x.lines(c1, 1.3 * S, 700); flash(0.7, 320);
+    }
+    await x.hit(3, { pw: 2.1, col: 0xffd070, n: 70, fl: 0.7, sh: 1.9, stop: 620, big: true, at: c1, still: true });
+    speedLines(false); if (Tf) { Tf.stop(); Tf.unravel(0.7); }
+    if (G) await x.knock(0);
+    // ④ 朝日を背に、帝王が頭をもたげる
+    await Promise.all([P(A, { crouch: 0.3, head: 0.3, pitch: 0.05, jaw: 0.45, off: A.pose.off - 0.5 * A.s }, 0.5, EASE.io), G ? sleep(0) : P(D, { sq: 0.92, ant: -0.6 }, 0.4)]);
+    x.cut('hero'); x.unduck();
+    await sleep(900); if (FX) tintOff(0.8);
+    await sleep(300);
+  },
   // 燕返し（約8秒・2連撃）：夕凪の玄界灘。大アゴを上段に構え、静寂ののち一気に振り下ろす。
   //   かわしたと思った刃がその場で返り、下から斬り上げる。二筋の太刀が燕の尾のような V 字に残る
   async kyushu(x) {
@@ -6398,6 +6498,7 @@ function renderHUD() {
     if (f.debuff.meterFast) chips += '<span class="chip db">目押し加速</span>';
     if (f.debuff.timeCut) chips += `<span class="chip db">選択時間 ${C.turnTimeShort}秒</span>`;
     if (f.slip && f.slip.n > 0) chips += `<span class="chip db">毎ターン HP -${f.slip.dmg}${f.slip.heal ? '（吸収・' : '（'}残り${f.slip.n}T）</span>`;
+    if (f.powCut) chips += `<span class="chip db">攻勢${f.powCut.min}以上の技 攻勢 ${f.powCut.pow}（残り${f.powCut.n}T）</span>`;
     if (f.regenBlk > 0) chips += `<span class="chip db">気合回復 -1（残り${f.regenBlk}T）</span>`;
     const kb = f.charId === 'goto' ? ' blue' : '';
     if (f.kanaU > 0) chips += `<span class="chip kana${kb}">宣告（残り${f.kanaU}T）</span>` + (f.decl ? `<span class="chip spr">宣言：${declLabel(f.decl)}</span>` : '');
@@ -6416,7 +6517,7 @@ function renderHUD() {
     }
     p.querySelector('.chips').innerHTML = chips;
     // 装備技の攻勢（気合0のとき）：お互いに一目で比べられるよう大きく出す。次のターンの増減も込み
-    const pw = cmd => { const b = basePowFor(f, cmd), d = cmd !== 'guard' && bf.pow ? bf.pow : 0; return [b + d, d]; };
+    const pw = cmd => { const b = basePowFor(f, cmd), d = cmd !== 'guard' && bf.pow ? bf.pow : 0; return [b + d, d + K.powCutOf(f, cmd)]; };
     p.querySelector('.pows').innerHTML = '<span class="pl">攻勢<small>気合0</small></span>' + [['down', '▼'], ['up', '▲'], ['guard', '守']].map(([cmd, mk]) => {
       const [v, d] = pw(cmd), off = cmd === 'guard' && !canG;
       return `<span class="pw ${cmd}${d > 0 ? ' plus' : d < 0 ? ' minus' : ''}${off ? ' off' : ''}" title="${cmd === 'guard' ? 'ガード' : K.skillOf(f, cmd).name}"><i>${mk}</i><b>${v}</b></span>`;
@@ -6456,7 +6557,7 @@ function basePowFor(f, cmd) {
   if (cmd === 'guard') return c.guardPow;
   if (cmd === 'special') return SPC[c.special].pow + c.basePow;
   const sk = K.skillOf(f, cmd);
-  return sk.pow + (sk.powKana && f.kanaG > 0 ? sk.powKana - sk.pow : 0) + c.basePow + K.toothBonus(c.tooth, cmd) + K.streakPow(K.streakFor(f, cmd));   // 金蚉の加護：カナブンがいる間は攻勢が上がる／同じ技を続けると下がる
+  return sk.pow + (sk.powKana && f.kanaG > 0 ? sk.powKana - sk.pow : 0) + c.basePow + K.toothBonus(c.tooth, cmd) + K.streakPow(K.streakFor(f, cmd)) + K.powCutOf(f, cmd);   // 金蚉の加護：カナブンがいる間は攻勢が上がる／同じ技を続けると下がる
 }
 function playerInput(limitOv, elapsed = 0) {
   return new Promise(resolve => {
