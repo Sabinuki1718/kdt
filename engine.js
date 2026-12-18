@@ -4,7 +4,7 @@
 'use strict';
 
 const CONFIG = {
-  ruleVer: 18,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
+  ruleVer: 19,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
   kiaiMax: 10,
   kiaiStart: 4,
   turnTime: 15,          // 秒
@@ -132,6 +132,11 @@ const CHARS = {
               blurb: '内歯中央のバランス型。上下どちらの技も安定し、必殺で気合を取り戻して読み合いを続ける。',
               note: 'ホンドヒラタのうち、宮崎県産の個体には内歯がやや上がり気味につくものがいる。',
               model: { mandLen: 0.98, curve: 0.16, headW: 1.0 } },
+  kyushu:   { name: 'ホンドヒラタ（九州北部）', epithet: '玄界の若武者', short: '九州北部', battleName: 'ホンドヒラタ', battleShort: 'ホンド', sci: 'Dorcus titanus pilifer', range: '日本（九州北部）',
+              rating: 140, stype: 'balance', tooth: 'down', special: 'kyushu', spMod: { perTurn: 2, hurt: 2 },
+              blurb: 'ツシマとホンドの中間の性能を持つ、癖のないバランス型の中型種。必殺は劣勢のときに威力が上がり、防がれてもゲージが80%から再開する。',
+              note: 'ホンドヒラタのうち、九州北部の個体群。ツシマヒラタに近い特徴を持つ、ツシマ系の本土集団とされる。',
+              model: { mandLen: 1.05, curve: 0.14, headW: 1.0 } },
   okinawa:  { name: 'オキナワヒラタ', epithet: '美ら島ぬ守り手', short: 'オキナワ', sci: 'Dorcus titanus okinawanus', range: '日本（沖縄県・沖縄島及び周辺離島）',
               rating: 120, stype: 'stamina', tooth: 'down', special: 'okinawa', spMod: { perTurn: 10, hurt: 4 },
               blurb: '小型種ながら打たれ強い。技の選択肢も多く、回転の速い必殺技で逆転のチャンスを狙おう。',
@@ -325,6 +330,7 @@ const SPECIALS = {
   westermannTak: { name: '古豪の巌壁', ruby: 'モン・ヤン・ラック', pow: 8, dmg: 32, fx: 'fortress', taken: 0.7, desc: '命中時、次のターンに受けるダメージ-30%。' },
   fasolt:     { name: '飛燕の長牙', ruby: 'ティオヨプメチギ', pow: 8, dmg: 34, fx: 'tailwind', powUp: 2, turns: 2, desc: '命中時、2ターン 自分の攻勢値+2。' },
   miyazaki:   { name: '山姥切', ruby: 'やまんばきり', pow: 7, dmg: 30, fx: 'spRefund', refund: 60, retryPow: 1, desc: 'ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが90%から再開し、次のターン 攻勢 +1。' },
+  kyushu:     { name: '燕返し', ruby: 'つばめがえし', pow: 7, dmg: 34, fx: 'spRefund', refund: 60, retryPow: 1, honorMul: 1.3, desc: '自分のHP割合が相手より低いと、威力1.3倍。ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが80%から再開し、次のターン 攻勢 +1。' },
   mindanao:   { name: '大火山の脈動', ruby: 'ボルカニック・クエイク', pow: 8, dmg: 36, fx: 'spRefund', refund: 60, desc: 'ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが60%から再開する。' },
   hachijo:    { name: '影縫い連牙・三連', ruby: 'かげぬいれんが・さんれん', pow: 6, dmg: 33, drain: 1, spHalf: true, fx: 'tailwind', powUp: 2, turns: 2, desc: '命中時、相手の気合を1奪い、必殺ゲージを半分にする。さらに、2ターン 自分の攻勢値+2。' },
 };
@@ -488,6 +494,7 @@ function specialDamage(f, kiai, opp) {
   const s = SPECIALS[charOf(f).special];
   let d = s.dmg * CONFIG.dmgScale * (1 + CONFIG.specialKiaiBonus * (kiai || 0));
   if (s.fx === 'honor' && opp && f.hp / f.maxHp < opp.hp / opp.maxHp) d *= s.mul;
+  if (s.honorMul && opp && f.hp / f.maxHp < opp.hp / opp.maxHp) d *= s.honorMul;   // 燕返し：劣勢なら威力アップ（不発時の再開と両立）
   if (s.fx === 'execute' && opp && opp.hp / opp.maxHp <= s.th) d *= s.mul;
   if (s.fx === 'decay') d *= Math.max(s.floor, 1 - s.decay * (f.spHeld || 0));   // 魁：撃てる状態で待つほど威力が落ちる
   return d;
