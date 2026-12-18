@@ -4,7 +4,7 @@
 'use strict';
 
 const CONFIG = {
-  ruleVer: 17,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
+  ruleVer: 18,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
   kiaiMax: 10,
   kiaiStart: 4,
   turnTime: 15,          // 秒
@@ -118,8 +118,8 @@ const CHARS = {
               note: '五島列島に分布する亜種。ツシマヒラタよりもやや太くなる傾向がある。',
               model: { mandLen: 1.05, curve: 0.13, headW: 1.0 } },
   amami:    { name: 'アマミヒラタ', epithet: '麗しき秘宝', short: 'アマミ', sci: 'Dorcus titanus elegans', range: '日本（鹿児島県・奄美大島及び周辺離島）',
-              rating: 140, stype: 'stamina', tooth: 'center', special: 'amami',
-              blurb: '持久戦に強い中型種。粘り強く、上下どちらの技も使いこなす。削りに強い。',
+              rating: 140, stype: 'stamina', tooth: 'center', special: 'amami', trait: { softArmor: { pow: 2, taken: 0.6 } },
+              blurb: '持久戦に強い中型種。粘り強く、上下どちらの技も使いこなす。技そのものの攻勢が2以上の技から受けるダメージを40%軽減する（内歯・体格などの補正は含まない。必殺は対象外）。',
               note: '奄美大島とその周辺離島に分布する亜種。上翅にうっすらと筋が入るのが特徴。',
               model: { mandLen: 1.0, curve: 0.16, headW: 1.0 } },
   hondo:    { name: 'ホンドヒラタ', epithet: '不屈の大和魂', short: 'ホンド', sci: 'Dorcus titanus pilifer', range: '日本（本州・四国・九州）',
@@ -550,8 +550,11 @@ function outcomeCore(st, acts, ctx) {
   const addHit = (from, dmg, role, kind, soft) => {   // soft：ガードの上から通るダメージ（金蚉の加護で無効になる）
     const tb = F[1 - from].buff, tsk = skillOf(F[1 - from], acts[1 - from].cmd);
     const brace = tsk && tsk.fx === 'brace' ? (tsk.taken || 0.7) : 1;
-    dmg = Math.max(0, Math.round(dmg * (tb && tb.takenMul ? tb.takenMul : 1) * brace));
+    const ar = charOf(F[1 - from]).trait && charOf(F[1 - from]).trait.softArmor, ask = skillOf(F[from], acts[from].cmd);
+    const soften = !!(ar && ask && ask.pow >= ar.pow);   // アマミ：技そのものの攻勢（内歯・体格などの補正は含まない）が高い技を軽減。必殺は対象外
+    dmg = Math.max(0, Math.round(dmg * (tb && tb.takenMul ? tb.takenMul : 1) * brace * (soften ? ar.taken : 1)));
     if ((role === 'chip' && (F[1 - from].chipImmune > 0 || F[1 - from].kanaG > 0)) || (soft && F[1 - from].kanaG > 0)) { if (dmg > 0) note(1 - from, '削りダメージ 無効'); dmg = 0; }   // 金蚉の加護：ガードの上から通るダメージと削りダメージは受けない
+    if (soften && dmg > 0) note(1 - from, `被ダメージ -${Math.round((1 - ar.taken) * 100)}%`);
     o.dmg[1 - from] += dmg;
     o.hits.push({ from, to: 1 - from, dmg, role, kind });
   };
