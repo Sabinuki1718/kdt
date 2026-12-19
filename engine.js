@@ -333,7 +333,7 @@ const SPECIALS = {
   takara:     { name: '触れざる秘宝', ruby: 'ふるるべからず', pow: 7, dmg: 38, fx: 'taboo', selfDmg: 6, desc: '小型とは思えない威力だが、命中時に自分もHPを6失う。' },
   nueva:      { name: '大山脈裁断', ruby: 'マウンテン・スプラッター', pow: 8, dmg: 36, fx: 'toothSeal', turns: 2, centerPow: -2, desc: '命中時、2ターン相手の得意技/省エネの有利な補正がなくなる。中央型の相手には、代わりに2ターン 攻勢値-2。' },
   westermannTak: { name: '古豪の巌壁', ruby: 'モン・ヤン・ラック', pow: 8, dmg: 32, fx: 'fortress', taken: 0.7, desc: '命中時、次のターンに受けるダメージ-30%。' },
-  fasolt:     { name: '飛燕の長牙', ruby: 'ティオヨプメチギ', pow: 8, dmg: 34, fx: 'tailwind', powUp: 2, turns: 2, desc: '命中時、2ターン 自分の攻勢値+2。' },
+  fasolt:     { name: '飛燕の長牙', ruby: 'ネリコッキ・クントク', pow: 8, dmg: 34, fx: 'tailwind', powUp: 2, turns: 2, desc: '命中時、2ターン 自分の攻勢値+2。' },
   miyazaki:   { name: '山姥切', ruby: 'やまんばきり', pow: 7, dmg: 30, fx: 'spRefund', refund: 60, retryPow: 1, desc: 'ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが90%から再開し、次のターン 攻勢 +1。' },
   kyushu:     { name: '燕返し', ruby: 'つばめがえし', pow: 7, dmg: 34, fx: 'spRefund', refund: 60, retryPow: 1, honorMul: 1.3, desc: '自分のHP割合が相手より低いと、威力1.3倍。ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが80%から再開し、次のターン 攻勢 +1。' },
   aurora:     { name: '暁光覇断', ruby: 'オーロラ・イレイザー', pow: 8, dmg: 36, fx: 'powCut', turns: 4, cutMin: 2, cutPow: -3, desc: '命中時、4ターン 相手の技のうち、技そのものの攻勢が2以上のものは攻勢 -3（内歯・体格などの補正は含まずに判定）。' },
