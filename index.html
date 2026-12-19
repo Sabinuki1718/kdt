@@ -133,6 +133,14 @@ body.lp .pows { gap: 4px; margin: 1px 0 2px; } body.lp .pw { min-width: 38px; pa
 .panel.right .fxw { align-items: flex-end; }
 .fxi { font-family: var(--f-body); font-weight: 800; font-size: 16px; line-height: 1.3; padding: 4px 14px; white-space: nowrap; color: #e3f1ff; background: rgba(10,9,8,.9); border-left: 4px solid #7fc4ff; box-shadow: 0 4px 12px rgba(0,0,0,.5); animation: fxl 2.6s ease-out forwards; }
 .fxi.bad { color: #ffd9cf; border-color: #ff7b66; }
+/* 必殺の追加効果：発動した側に大きく出す。出ている間は装備技の欄を隠して場所を空ける（虫に重ねない） */
+.panel:has(.spw) .skills { display: none; }
+.spw { max-width: 100%; box-sizing: border-box; padding: 8px 20px 10px; background: linear-gradient(90deg, rgba(8,7,6,.95) 70%, rgba(8,7,6,.6)); border-left: 6px solid var(--special); border-top: 1px solid rgba(255,216,74,.55); border-bottom: 1px solid rgba(255,216,74,.55); box-shadow: 0 6px 20px rgba(0,0,0,.6); animation: fxl 3.4s ease-out forwards; }
+.panel.right .spw { border-left: 0; border-right: 6px solid var(--special); background: linear-gradient(270deg, rgba(8,7,6,.95) 70%, rgba(8,7,6,.6)); animation-name: fxr; }
+.spw .h { font-size: 13px; letter-spacing: .14em; color: var(--gold-hi); margin-bottom: 2px; }
+.spw .l { font-family: var(--f-body); font-weight: 800; font-size: clamp(19px, 2.1vw, 27px); line-height: 1.35; color: #fff; text-shadow: 0 2px 4px #000; }
+.spw .l.bad { color: #ff9c86; } .spw .l small { font-size: .62em; display: inline-block; }
+.spw .l i { font-style: normal; font-size: .62em; vertical-align: .16em; margin-right: .5em; padding: 1px 7px; background: #8a1e10; color: #fff; }
 .panel.right .fxi { border-left: 0; border-right: 4px solid #7fc4ff; animation-name: fxr; }
 .panel.right .fxi.bad { border-color: #ff7b66; }
 @keyframes fxl { 0% { transform: translateX(calc(-100% - 40px)); opacity: 0; } 9% { transform: none; opacity: 1; } 86% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }
@@ -584,7 +592,7 @@ body.lp #timer .t { font-size: 18px; } body.lp #timer .bar { width: 120px; } bod
 body.lp #meter { padding: 6px 10px 8px; gap: 5px; max-width: 520px; } body.lp #mcells i { height: 24px; font-size: 12px; }
 body.lp #meter .hint { display: none; } body.lp .btn { padding: 6px 12px; } body.lp .btn.primary { font-size: 14px; }
 body.lp #log { display: none; }
-body.lp .fxi { font-size: 12px; padding: 2px 9px; } body.lp .fxw { gap: 3px; }
+body.lp .fxi { font-size: 12px; padding: 2px 9px; } body.lp .panel:has(.spw) .chips { display: none; } body.lp .spw { padding: 4px 12px 5px; border-left-width: 4px; } body.lp .panel.right .spw { border-left-width: 0; border-right-width: 4px; } body.lp .spw .h { font-size: 10px; margin: 0; } body.lp .spw .l { font-size: 16px; line-height: 1.3; } body.lp .fxw { gap: 3px; }
 body.lp #reveal { width: min(640px, calc(100% - 24px)); gap: 8px; top: 58%; }
 body.lp .rcard { padding: 7px 10px; } body.lp .rcard .cmdn { font-size: 16px; } body.lp .rcard .skn { font-size: 11px; }
 body.lp .rcard .pw { font-size: 36px; } body.lp .pc { font-size: 10px; } body.lp .pc b { font-size: 11px; } body.lp #verdict { font-size: 13px; padding: 4px 8px; }
@@ -2378,6 +2386,31 @@ function wipe(side, text, bad) {
   const el = document.createElement('div'); el.className = 'fxi' + (bad ? ' bad' : ''); el.textContent = text;
   box.appendChild(el); setTimeout(() => el.remove(), 2600);
 }
+/* 必殺の追加効果のワイプ：発動した側にまとめて大きく出す。演出の途中で出したものは、最後に繰り返さない */
+let spFx = [null, null];
+const FX_NOT_SP = /^宣言|（(傷|吸収)・残り|（吸収）$|^気合回復 -1（残り|^削りダメージ 無効$|^被ダメージ -\d+%$/;   // 必殺と関係ない効果（前のターンからの続き、装備やカナブンの効果）
+function spFxSplit(o, acts) {   // o.fx を、必殺の効果（発動した側ごと）とそれ以外に分ける
+  const sp = [0, 1].map(i => acts[i] && acts[i].cmd === 'special' ? SPC[CH[beetles[i].charId].special] : null), rest = [];
+  const l = o.winner == null ? null : 1 - o.winner, both = sp[0] && sp[1];
+  const missed = e => {   // 必殺同士：打ち負けた側の「不発時の効果」か
+    const k = sp[l].fx; if (k === 'spWipe') return e.to !== l && e.text === '必殺ゲージ 0%';
+    return e.to === l && (k === 'spRefund' ? /^次ターン 攻勢 \+|^必殺ゲージ [1-9]/.test(e.text) : k === 'berserk' && e.text.includes('ガード不可・'));
+  };
+  spFx = sp.map((q, i) => q && { side: i, name: q.name, items: [], shown: false });
+  for (const e of o.fx || []) {
+    const own = FX_NOT_SP.test(e.text) ? null : both ? (l == null ? null : missed(e) ? l : o.winner) : sp[0] ? 0 : sp[1] ? 1 : null;
+    if (own == null) rest.push(e); else spFx[own].items.push({ text: e.text, foe: e.to !== own, bad: e.to === own && e.bad });
+  }
+  sp.forEach((q, i) => { if (q && q.fx === 'guardStock' && o.hit[i]) spFx[i].items.push({ text: 'ガード権 獲得' }); });
+  return rest;
+}
+function spWipe(i) {
+  const w = spFx[i], box = document.querySelector(`#p${i} .fxw`); if (!w || w.shown || !w.items.length || !box) return;
+  w.shown = true;
+  const el = document.createElement('div'); el.className = 'spw';
+  el.innerHTML = `<div class="h">${w.name}</div>` + w.items.map(e => `<div class="l${e.bad ? ' bad' : ''}">${e.foe ? '<i>相手</i>' : ''}${e.text.replace(/（.*）$/, m => `<small>${m}</small>`)}</div>`).join('');
+  box.prepend(el); setTimeout(() => el.remove(), 3400);
+}
 function popup(side, text, cls = '', dy = 0) {
   if (cls.includes('txt')) { wipe(side, text, false); return; }   // 文字の通知はワイプへ。虫の上に出すのはダメージの数字だけ
   const b = beetles[side]; const p = b.wp(b.head); p.y += 0.7 * b.s + dy;
@@ -3430,7 +3463,7 @@ const SP_ANIM = {
     snapCam();
     await sleep(250);
     if (FX) x.aura = auraOn(A, 0xffa020, 0xff3010);   // 立ち上る闘気で威圧感を増す
-    banner('次ターン ガード不可', 'red', 1500); SE.hit(0.8);
+    spWipe(beetles.indexOf(A)); SE.hit(0.8);
     await P(A, { head: -0.18, jaw: 0.62 }, 0.9, EASE.io);   // じわりと睨みつける
     await sleep(300);
     if (x.aura) { x.aura.stop(); x.aura = null; }
@@ -3617,7 +3650,7 @@ const SP_ANIM = {
       TR.forEach(T => T.fadeTo(1, 0.05)); await sleep(200); TR.forEach((T, i) => T.unravel(0.35 + 0.07 * i));
       if (FX) darkStageOff(0.15);
       await P(A, { fstep: 0, fore: -0.1, crouch: 1, splay: 1.4, head: -0.45, pitch: -0.12, jaw: 0.9, yaw: -0.2 * f, roll: 0.2, ant: -0.6 }, 0.22, EASE.in);
-      banner('反動！ 次ターン：ガード不可／被ダメージ増加', 'red', 1500); SE.hit(0.5);
+      spWipe(beetles.indexOf(A)); SE.hit(0.5);
       await sleep(900);
       return;
     }
@@ -3702,7 +3735,7 @@ const SP_ANIM = {
       if (x.parts[0]) applyHit({ ...x.parts[0], dmg: x.parts.reduce((s, q) => s + q.dmg, 0) }, false);
       await hitStop(90);
       await P(A, { off: offG - 0.3 * A.s, head: 0.1, jaw: 0.4 }, 0.25, EASE.out);
-      banner('ガード権 獲得', 'blue', 1200); SE.kiai();
+      spWipe(beetles.indexOf(A)); SE.kiai();
       await sleep(800);
       return;
     }
@@ -3787,7 +3820,7 @@ const SP_ANIM = {
     await sleep(650);
     // ④ ガード権獲得
     if (x.aura) { x.aura.stop(); x.aura = null; }
-    banner('ガード権 獲得', 'blue', 1300); SE.kiai();
+    spWipe(beetles.indexOf(A)); SE.kiai();
     if (sea) seaTintOff(0.8); x.sea = null;
     await P(A, { jaw: 0.7, head: 0.1, pitch: 0.05, lift: 0, crouch: 0.55 }, 0.5, EASE.io);   // めり込んだ相手を見下ろす
     await sleep(1100);   // 余韻（このあと別のカメラへ切り替わって定位置に戻る）
@@ -5100,7 +5133,7 @@ const SP_ANIM = {
       SE.shatter(); SE.crack(); SE.special();
       if (x.aura) { x.aura.stop(); x.aura = null; }
       if (FX) { flash(0.8, 220); x.lines(cb, 1.3 * S, 700); shockRing(cb, 4.8 * S, 0.35); shockRing(cb, 2.6 * S, 0.25); burstSparks(cb, 140, 0x9fd0ff, 2.3); burstSparks(cb, 60, 0xffffff, 1.6); burstChips(cb, 40, 2.0); const sl = silhouetteOn(); setTimeout(() => silhouetteOff(sl), 260); }
-      banner('ガード粉砕！', 'red', 1200);
+      spWipe(beetles.indexOf(A));
       shake(2.0); await hitStop(600);
       speedLines(false);
       // 相手は切り株の外まで吹き飛び、下の地面へ落ちていく
@@ -6442,6 +6475,7 @@ async function animOutcome(o, acts) {
   spPlayed = false;
   const hitsBy = (from, role) => o.hits.filter(h => h.from === from && (!role || h.role === role));
   const w = o.winner, l = w == null ? null : 1 - w;
+  const restFx = spFxSplit(o, acts);
   // 必殺同士の激突で打ち負けた側に「空振り」の演出があれば、勝った側の必殺の前に見せる（狂戦士の双牙）
   const missFirst = async () => { if (l != null && acts[l] && acts[l].cmd === 'special' && SP_MISS.has(CH[beetles[l].charId].special)) { await animSpecial(l, { hits: [], miss: true }); clearShot(); snapPoses(); } };
   switch (o.type) {
@@ -6462,7 +6496,8 @@ async function animOutcome(o, acts) {
     case 'specialHit': await missFirst(); await animSpecial(w, { hits: hitsBy(w), crush: !!o.crushed }); break;
     case 'specialGuarded': await animSpecial(l, { hits: hitsBy(l), guarded: true }); popup(w, 'ガード成功', 'txt'); banner('必殺を受け止めた！', 'blue', 1000); break;
   }
-  (o.fx || []).forEach((e, k) => setTimeout(() => wipe(e.to, e.text, e.bad), k * 160));   // 効果は左右のワイプで表示
+  spWipe(0); spWipe(1);   // 必殺の追加効果は、発動した側に大きく
+  restFx.forEach((e, k) => setTimeout(() => wipe(e.to, e.text, e.bad), k * 160));   // そのほかの効果は左右のワイプで表示
   for (let i = 0; i < 2; i++) if (o.slip && o.slip[i] > 0) await slipTick(i, o.slip[i], (st.f[i].slip && st.f[i].slip.heal) || 0);   // 傷：ターンの終わりにHPを失う
   await sleep(250);
   clearShot();
