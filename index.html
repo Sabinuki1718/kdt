@@ -698,6 +698,9 @@ body.lp .pname .tp { font-size: 9px; } body.lp .pname .tp b { font-size: 12px; }
 .di-sp { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .di-sp small { width: 100%; font-family: var(--f-body); font-size: 11px; letter-spacing: .15em; color: var(--gray-t); }
 .di-sp b { font-family: var(--f-mincho); font-weight: 800; font-size: 18px; color: var(--special); }
+.di-tr { display: flex; align-items: baseline; gap: 10px; font-family: var(--f-body); font-size: 13px; line-height: 1.5; color: #e2dccf; }
+.di-tr small { flex: none; font-size: 11px; letter-spacing: .15em; color: var(--gray-t); }
+body.lp .di-tr { font-size: 11px; line-height: 1.4; } body.lp .di-tr small { font-size: 10px; }
 .di-sp i { font-family: var(--f-body); font-style: normal; font-size: 12px; color: #c9b88a; }
 .di-spd { width: 100%; font-family: var(--f-body); font-size: 13px; line-height: 1.55; color: #cfc8ba; }
 .di-trait { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-family: var(--f-body); font-size: 12.5px; color: #cfc8ba; }
@@ -1308,7 +1311,7 @@ body.lp #tutHint { top: 92px; width: min(420px, 56%); padding: 5px 8px 5px 5px; 
 window.KDT_IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (window.THREE && (KDT_IOS || /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent))) THREE.ImageBitmapLoader = THREE.TextureLoader;
 </script>
-<script src="engine.js?v=20c"></script>
+<script src="engine.js?v=21"></script>
 <script>
 (() => {
 'use strict';
@@ -6584,7 +6587,7 @@ function renderHUD() {
     p.querySelector('.spbar').classList.toggle('max', spr >= 1);
     p.querySelector('.spn').textContent = spr >= 1 ? 'MAX' : Math.floor(spr * 100) + '%';
     const canG = K.allowedCmds(f).includes('guard'), stock = f.guardStock ? `（連続ガード権×${f.guardStock}）` : '';
-    let chips = canG ? `<span class="chip g-ok">ガード可${stock}</span>` : '<span class="chip g-no">ガード不可</span>';
+    let chips = canG ? `<span class="chip g-ok">ガード可${stock}</span>` : `<span class="chip g-no">ガード不可${f.lockN > 0 ? `（残り${f.lockN + 1}T）` : ''}</span>`;
     if (f.spSealed) chips += `<span class="chip g-no">必殺 封印（残り${f.spSealed}T）</span>`;
     if (f.cmdSeal) chips += `<span class="chip g-no">${K.CMD_LABEL[f.cmdSeal.cmd]} 封印（残り${f.cmdSeal.n}T）</span>`;
     if (K.specialReady(f)) chips += '<span class="chip spr">必殺 撃てる</span>';
@@ -6593,7 +6596,7 @@ function renderHUD() {
     const bt = bf.turns > 1 ? `（残り${bf.turns}T）` : "", pct = m => Math.round(Math.abs(1 - m) * 100);
     if (bf.pow > 0) chips += `<span class="chip bf">攻勢 +${bf.pow}${bt}</span>`;
     if (bf.pow < 0) chips += `<span class="chip db">攻勢 ${bf.pow}${bt}</span>`;
-    if (bf.dmgMul && bf.dmgMul > 1) chips += `<span class="chip bf">威力 ×${bf.dmgMul}</span>`;
+    if (bf.dmgMul && bf.dmgMul > 1) chips += `<span class="chip bf">威力 ×${bf.dmgMul}${bt}</span>`;
     if (bf.takenMul && bf.takenMul < 1) chips += `<span class="chip bf">被ダメージ -${pct(bf.takenMul)}%${bt}</span>`;
     if (bf.takenMul && bf.takenMul > 1) chips += `<span class="chip db">ガード不可・被ダメージ +${pct(bf.takenMul)}%</span>`;
     if (f.debuff.meterFast) chips += '<span class="chip db">目押し加速</span>';
@@ -8163,7 +8166,7 @@ function renderGrid(grid, pager, st, selId, onPick) {
   grid.querySelectorAll('.fc[data-c]').forEach(b => b.onclick = () => onPick(b.dataset.c));
   if (pager) { pager.hidden = true; pager.innerHTML = ''; }
 }
-const traitLine = c => '';   // 固有の内部パラメータ（削り性能など）は特性として表示しない
+const traitLine = c => c.traitDesc ? `<div class="di-tr"><small>特性</small><span>${c.traitDesc}</span></div>` : '';   // 選択画面では特性をざっくり1行だけ。細かい数値は図鑑の性能概要に書く
 function hpTrend(c) { return c.hp >= 180 ? 'とても高い' : c.hp >= 150 ? '高い' : c.hp >= 120 ? '普通' : c.hp >= 95 ? '低い' : 'とても低い'; }
 const spDmg = sp => Math.round(sp.dmg * C.dmgScale);   // 必殺の威力（気合0）
 function fighterInfoHTML(c) {
@@ -8171,8 +8174,7 @@ function fighterInfoHTML(c) {
   return `<div class="di-head"><div class="di-epi">${c.epithet}</div><div class="di-name">${c.name}</div><div class="di-sci2"><i>${c.sci}</i></div></div>
     <div class="di-row"><span class="di-pow"><small>戦闘力</small>${c.rating}</span><span class="di-pow sub"><small>技巧</small>${c.gikou}</span><span class="di-pow sub"><small>基礎HP</small>${c.hp}</span></div>
     <div class="di-row"><span class="chip2">${typeBadge(c)}${STY(c).name}</span><span class="chip2">${toothBadge(c)}${TOOTH[c.tooth]}</span></div>
-    ${traitLine(c)}
-    <div class="di-sp"><small>必殺技</small><b>${sp.name}</b>${sp.ruby ? `<i>《${sp.ruby}》</i>` : ''}<span class="di-spd">威力${spDmg(sp)}。${sp.desc}</span></div>
+    <div class="di-sp"><small>必殺技</small><b>${sp.name}</b>${sp.ruby ? `<i>《${sp.ruby}》</i>` : ''}<span class="di-spd">威力${spDmg(sp)}。${sp.desc}</span></div>${traitLine(c)}
     <div class="di-sci">分布　${c.range}</div>`;
 }
 
@@ -8390,7 +8392,7 @@ function renderZukan() {
   $('#zInfo').innerHTML = `<div class="di-epi">${c.epithet}</div><div class="di-name">${c.name}</div><div class="zk-sci"><i>${c.sci}</i></div>
     <div class="zk-dl"><span>分布</span><b>${c.range}</b><span>戦闘力</span><b>${c.rating}（技巧 ${c.gikou}）</b><span>タイプ</span><b>${STY(c).name}・${TOOTH[c.tooth]}</b></div>
     <p class="zk-note">${c.note}</p>
-    <p class="zk-con"><span>性能概要</span>${c.blurb}</p>${traitLine(c)}
+    <p class="zk-con"><span>性能概要</span>${c.blurb}</p>
     <div class="di-sp"><small>必殺技</small><b>${sp.name}</b>${sp.ruby ? `<i>《${sp.ruby}》</i>` : ''}<span class="di-spd">威力${spDmg(sp)}。${sp.desc}</span></div>`;
   zkScrollCue();
   viewer.show(zSel);

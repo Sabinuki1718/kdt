@@ -4,7 +4,7 @@
 'use strict';
 
 const CONFIG = {
-  ruleVer: 20,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
+  ruleVer: 21,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
   kiaiMax: 10,
   kiaiStart: 4,
   turnTime: 15,          // 秒
@@ -74,6 +74,7 @@ const CHARS = {
   palawan:  { name: 'パラワンオオヒラタ', epithet: '無双の豪勇', short: 'パラワン', sci: 'Dorcus titanus palawanicus', range: 'フィリピン・パラワン島',
               rating: 200, stype: 'attack', tooth: 'down', special: 'guillotine',
               trait: { chip: [ { maxDiff: 1, ratio: 0.40 }, { maxDiff: 3, ratio: 0.22 }, { maxDiff: 5, ratio: 0.10 } ], guardChip: 0.22, guardPierce: 0.6 },
+              traitDesc: '競り負けても、ガードされても削る',
               blurb: '最高クラスの通常火力と基礎攻勢値を持つ、最強候補No.1。競り負けても、ガードされても、相手を削り続ける。',
               note: 'パラワン島周辺に分布する最大級の亜種。長く伸びる大アゴが特徴。大型個体は110mmを超える。',
               model: { mandLen: 1.55, curve: 0.10, headW: 1.08 } },
@@ -109,7 +110,7 @@ const CHARS = {
               model: { mandLen: 1.2, curve: 0.12, headW: 1.04 } },
   sakishima:{ name: 'サキシマヒラタ', epithet: '南風ぬチューバー', short: 'サキシマ', sci: 'Dorcus titanus sakishimanus', range: '日本（沖縄県・先島諸島）',
               rating: 160, stype: 'balance', tooth: 'center', special: 'sakishima',
-              blurb: '日本産最大級のヒラタ。上下どちらの技も安定して扱える、バランスの取れた性能。',
+              blurb: '日本産最大級のヒラタ。上下どちらの技も安定して扱える、バランスの取れた性能。必殺で体力を取り戻し、そのまま勢いに乗って攻める。',
               note: '先島諸島に分布する亜種。日本国内のヒラタクワガタとしては最も太くたくましい。',
               model: { mandLen: 1.1, curve: 0.15, headW: 1.0 } },
   goto:     { name: 'ゴトウヒラタ', epithet: '五島の荒波', short: 'ゴトウ', sci: 'Dorcus titanus karasuyamai', range: '日本（長崎県・五島列島）',
@@ -119,6 +120,7 @@ const CHARS = {
               model: { mandLen: 1.05, curve: 0.13, headW: 1.0 } },
   amami:    { name: 'アマミヒラタ', epithet: '麗しき秘宝', short: 'アマミ', sci: 'Dorcus titanus elegans', range: '日本（鹿児島県・奄美大島及び周辺離島）',
               rating: 140, stype: 'stamina', tooth: 'center', special: 'amami', trait: { softArmor: { pow: 2, taken: 0.6 } },
+              traitDesc: '攻勢の高い技に強い',
               blurb: '持久戦に強い中型種。粘り強く、上下どちらの技も使いこなす。技そのものの攻勢が2以上の技から受けるダメージを40%軽減する（内歯・体格などの補正は含まない。必殺は対象外）。',
               note: '奄美大島とその周辺離島に分布する亜種。上翅にうっすらと筋が入るのが特徴。',
               model: { mandLen: 1.0, curve: 0.16, headW: 1.0 } },
@@ -184,12 +186,12 @@ const CHARS = {
               model: { mandLen: 1.3, curve: 0.12, headW: 1.06 } },
   westermann:{ name: 'ウェスターマンヒラタ（ドイサケット）', epithet: '山岳の古豪', short: 'ドイサケット', battleName: 'ウェスターマンヒラタ', battleShort: 'ウェスターマン', sci: 'Dorcus titanus westermanni', range: 'タイ北部（チェンマイ県ドイサケット）',
               rating: 160, stype: 'stamina', tooth: 'down', special: 'westermann', hpMod: -10,
-              blurb: '打たれ強い体力型の中量級。粘り強く耐え、必殺の一撃のあと、追撃をさらに重くする。',
+              blurb: '打たれ強い体力型の中量級。粘り強く耐え、必殺の一撃のあとは相手の守りを封じて、重い追撃を叩き込む。',
               note: 'インドシナ半島に広く分布するウェスターマンヒラタのうち、内歯が下がるタイ北部の個体群。',
               model: { mandLen: 1.2, curve: 0.13, headW: 1.03 } },
   westermannTak:{ name: 'ウェスターマンヒラタ（ターク）', epithet: '巌の古豪', short: 'ターク', battleName: 'ウェスターマンヒラタ', battleShort: 'ウェスターマン', sci: 'Dorcus titanus westermanni', range: 'タイ西部（ターク県）',
               rating: 160, stype: 'stamina', tooth: 'center', special: 'westermannTak', hpMod: -14,
-              blurb: '内歯中央の体力型。どちらの技も安定して使え、必殺のあとは守りを固めて粘り勝つ。',
+              blurb: '内歯中央の体力型。どちらの技も安定して使え、必殺のあとは守りを固めながら攻めも強める、攻防一体の戦い方。',
               note: 'ウェスターマンヒラタのうち、ミャンマー国境に近いタイ西部の個体群は内歯がやや上がる傾向がある。',
               model: { mandLen: 1.16, curve: 0.15, headW: 1.04 } },
   vietnam:  { name: 'ベトナムヒラタ', epithet: '熱帯の狩人', short: 'ベトナム', sci: 'Dorcus titanus fafner', range: 'ベトナム',
@@ -200,11 +202,13 @@ const CHARS = {
   fasolt:   { name: 'ファソルトヒラタ', epithet: '半島の長槍', short: 'ファソルト', sci: 'Dorcus titanus castanicolor', range: '朝鮮半島',
               rating: 160, stype: 'attack', tooth: 'down', special: 'fasolt',
               trait: { guardChip: 0.2 },
+              traitDesc: 'ガードされても少し削る',
               blurb: '攻撃型の中量級。長いリーチを持ち、完全にガードされても大アゴの先が届く。必殺のあとは勢いに乗って攻め立てる。',
               note: 'ツシマヒラタの朝鮮半島の個体群（※分類には諸説あり）。ツシマヒラタよりも、体格も大アゴもさらに細長い傾向があるとされる。',
               model: { mandLen: 1.36, curve: 0.10, headW: 0.97, lengthMul: 1.06 } },
   chugoku:  { name: 'チュウゴクヒラタ', epithet: '大陸の拳豪', short: 'チュウゴク', sci: 'Dorcus titanus platymelus', range: '中国',
               rating: 140, stype: 'attack', tooth: 'down', special: 'chugoku', hpMod: 40, trait: { sealPierce: 0.75 },
+              traitDesc: '技を封印した相手のガードを貫く',
               blurb: '攻撃型の中型。必殺「炸裂拳」で相手の技を3ターン封印する。封印中の相手のガードは、攻勢に関係なく貫いて威力の75%を通す。',
               note: '中国に広く分布する亜種。ホンドより細いがツシマより太い傾向がある。産地によりその形態には変異が大きい。',
               model: { mandLen: 1.05, curve: 0.14, headW: 1.0 } },
@@ -216,21 +220,25 @@ const CHARS = {
   tokunoshima:{ name: 'トクノシマヒラタ', epithet: '荒ぶる闘牛', short: 'トクノシマ', sci: 'Dorcus titanus tokunoshimaensis', range: '日本（鹿児島県・徳之島）',
               rating: 140, stype: 'balance', tooth: 'center', special: 'tokunoshima', hpMod: 22,
               trait: { guardChip: 0.4, guardPierce: 0.9 },   // ガードブレイカー：完全に受け止められても40%、ガードを破れば90%が通る
-              blurb: '内歯中央のバランス型。必殺技を逆に相手にガードさせることで真価を発揮する。',
+              traitDesc: 'ガードの上から大きく削る',
+              blurb: '内歯中央のバランス型。通常技は完全にガードされても威力の40%、ガードを破れば90%が通る。必殺技も、逆に相手にガードさせることで真価を発揮する。',
               note: '徳之島に分布する亜種。アマミヒラタに酷似するが、上翅の筋がやや不明瞭な傾向がある。',
               model: { mandLen: 1.0, curve: 0.15, headW: 1.0 } },
   iki:      { name: 'イキヒラタ', epithet: '意気揚々の一番槍', short: 'イキ', sci: 'Dorcus titanus tatsutai', range: '日本（長崎県・壱岐）',
               rating: 140, stype: 'attack', tooth: 'down', special: 'iki', kiaiStart: 10, spSet: { start: 100, after: 0 }, spMod: { perTurn: -4, hit: -5, hurt: -5, guard: -3 },
+              traitDesc: '必殺ゲージと気合が満タンで始まる',
               blurb: '1ターン目から必殺がMAX。気合ゲージも10スタート。必殺は1ターン目が最大威力で、待つほど弱まる。撃った後の必殺ゲージは0%からで、とてもたまりにくい。前半戦に全てを賭けた速攻型。',
               note: '壱岐島に分布する亜種。ツシマヒラタに似て細い体形、細長い大アゴを持つが、ツシマヒラタほど大アゴは伸長しない傾向がある。',
               model: { mandLen: 1.05, curve: 0.13, headW: 1.0 } },
   taiwan:   { name: 'タイワンヒラタ', epithet: '麗島の小龍', short: 'タイワン', sci: 'Dorcus titanus sika', range: '台湾',
               rating: 120, stype: 'balance', tooth: 'down', special: 'taiwan', hpMod: 10, trait: { absorbDown: 25 },
+              traitDesc: '下がり技で必殺ゲージを奪う',
               blurb: 'バランス型の小型。下がり技が命中するたび、相手の必殺ゲージを25%奪って自分に加える。必殺も相手のゲージを奪い取る。',
               note: '台湾に分布する亜種。太短い体格を持つが、あまり大型化しない。褐色を帯びた個体が多くみられる。',
               model: { mandLen: 0.95, curve: 0.14, headW: 1.0 } },
   takara:   { name: 'タカラヒラタ', epithet: '禁忌の財宝', short: 'タカラ', sci: 'Dorcus titanus takaraensis', range: '日本（鹿児島県・トカラ列島 宝島）',
               rating: 120, stype: 'attack', tooth: 'down', special: 'takara', hpMod: 28, trait: { sutemiDown: { pow: 1, self: 3 } },
+              traitDesc: '下がり技の攻勢 +1、ただし反動あり',
               blurb: '小型ながら攻撃型。下がり技は攻勢 +1 だが、命中するたび自分も HP を3失う。必殺も自らを傷つける禁断の大技。',
               note: 'トカラ列島の宝島・小宝島に分布する亜種。太短い体格を持ち、後脚にトゲを持たない。島の条例で採集が禁止されている。',
               model: { mandLen: 0.95, curve: 0.14, headW: 1.0 } },
@@ -313,7 +321,7 @@ const SPECIALS = {
                 desc: '威力はトップクラス。ただしガードされる／必殺同士で打ち負けると、次のターン ガード不可＆被ダメージ1.3倍。' },
   marinduque: { name: '海神の重圧', ruby: 'オケアノス・ヘヴィプレス', pow: 8, dmg: 36, fx: 'guardStock', desc: '命中時、一度だけ2回連続でガード可能な権利が得られる（権利は最大1つまで）。' },
   tsushima: { name: '誉れの一太刀', ruby: 'ほまれのひとたち', pow: 8, dmg: 34, fx: 'honor', mul: 1.45, desc: '自分のHP割合が相手より低いと、威力1.45倍。' },
-  sakishima: { name: 'ハイムルブシ', ruby: 'はいむるぶし', pow: 8, dmg: 36, fx: 'tailwind', powUp: 1, turns: 2, desc: '命中時、2ターン 自分の攻勢値+1' },
+  sakishima: { name: 'ハイムルブシ', ruby: 'はいむるぶし', pow: 8, dmg: 36, fx: 'tailwind', powUp: 1, turns: 3, heal: 30, desc: '命中時、HPを30回復し、3ターン 自分の攻勢値+1。' },
   goto: { name: '三舞颪・五島灘', ruby: 'さんまいおろし・ごとうなだ', pow: 7, dmg: 33, drain: 2, desc: '命中時、相手の気合を2奪う。' },
   amami: { name: '黒潮の舞・雅', ruby: 'くろしおのまい・みやび', pow: 7, dmg: 32, fx: 'chipImmune', turns: 3, desc: '命中時、3ターン 攻勢負け時の削りダメージが無効。' },
   kagenui: { name: '天羽々斬', ruby: 'あめのはばきり', pow: 7, dmg: 33, fx: 'spRefund', refund: 69, retryPow: 3, desc: 'ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが99%から再開し、次のターン 攻勢 +3。' },
@@ -323,7 +331,7 @@ const SPECIALS = {
   manado:     { name: '我こそは原初の王者', ruby: 'キング・オブ・ドルクス・ティタヌス', pow: 8, dmg: 38, fx: 'spWipe', desc: '相手の必殺ゲージを0にする。この効果だけは、ガードされても必殺同士で打ち負けても発動する。' },
   malay:      { name: '密林の呪縛', ruby: 'ジャングル・ホールド', pow: 8, dmg: 26, fx: 'leech', slipPct: 0.04, turns: 3, desc: '命中時、3ターン 相手はターンの終わりに最大HPの4%を吸い取られ、自分はその分HPを回復する（大型の相手ほど多く吸える）。' },
   kalimantan: { name: '密林の凶刃', ruby: 'ジャングル・ブレード', pow: 8, dmg: 30, fx: 'slip', slipPct: 0.05, turns: 3, desc: '命中時、3ターン 相手はターンの終わりに最大HPの5%を失う。' },
-  westermann: { name: '古豪の一撃', ruby: 'ソーク・クラブ', pow: 8, dmg: 34, fx: 'comboNext', mul: 1.4, turns: 2, desc: '命中時、2ターン 自分の技の威力1.4倍。' },
+  westermann: { name: '古豪の一撃', ruby: 'ソーク・クラブ', pow: 8, dmg: 34, fx: 'comboNext', mul: 1.4, turns: 2, lock: 2, desc: '命中時、2ターン 相手はガードできず、自分の技の威力1.4倍。' },
   vietnam:    { name: '熱帯の猛襲', ruby: 'トロピカル・ラッシュ', pow: 8, dmg: 33, fx: 'execute', th: 0.35, mul: 1.6, desc: '相手のHPが35%以下なら、威力1.6倍。' },
   chugoku:    { name: '炸裂拳', ruby: 'サクレツケン', pow: 7, dmg: 36, fx: 'sealCmd', turns: 3, desc: '命中時、相手の得意技を3ターン封印（使えない）。中央型が相手なら、最後に出した下がり技/上がり技を封印。' },
   unnan:      { name: '破岩斬', ruby: 'ハガンザン', pow: 7, dmg: 30, drain: 2, fx: 'pierce', guardRatio: 0.45, desc: '命中時、相手の気合を2奪う。ガードされても威力の45%が通る。' },
@@ -332,7 +340,7 @@ const SPECIALS = {
   taiwan:     { name: '画竜点睛', ruby: 'ガリョウテンセイ', pow: 7, dmg: 32, fx: 'spSteal', amt: 30, desc: '命中時、相手の必殺ゲージを30%奪い、自分の使用後ゲージに上乗せする。' },
   takara:     { name: '触れざる秘宝', ruby: 'ふるるべからず', pow: 7, dmg: 38, fx: 'taboo', selfDmg: 6, desc: '小型とは思えない威力だが、命中時に自分もHPを6失う。' },
   nueva:      { name: '大山脈裁断', ruby: 'マウンテン・スプラッター', pow: 8, dmg: 36, fx: 'toothSeal', turns: 2, centerPow: -2, desc: '命中時、2ターン相手の得意技/省エネの有利な補正がなくなる。中央型の相手には、代わりに2ターン 攻勢値-2。' },
-  westermannTak: { name: '古豪の巌壁', ruby: 'モン・ヤン・ラック', pow: 8, dmg: 32, fx: 'fortress', taken: 0.7, desc: '命中時、次のターンに受けるダメージ-30%。' },
+  westermannTak: { name: '古豪の巌壁', ruby: 'モン・ヤン・ラック', pow: 8, dmg: 32, fx: 'fortress', taken: 0.7, mul: 1.2, turns: 2, desc: '命中時、2ターン 受けるダメージ-30%・自分の技の威力1.2倍。' },
   fasolt:     { name: '飛燕の長牙', ruby: 'ネリコッキ・クントク', pow: 8, dmg: 34, fx: 'tailwind', powUp: 2, turns: 2, desc: '命中時、2ターン 自分の攻勢値+2。' },
   miyazaki:   { name: '山姥切', ruby: 'やまんばきり', pow: 7, dmg: 30, fx: 'spRefund', refund: 60, retryPow: 1, desc: 'ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが90%から再開し、次のターン 攻勢 +1。' },
   kyushu:     { name: '燕返し', ruby: 'つばめがえし', pow: 7, dmg: 34, fx: 'spRefund', refund: 60, retryPow: 1, honorMul: 1.3, desc: '自分のHP割合が相手より低いと、威力1.3倍。ガードされる／必殺同士で打ち負けて不発に終わると、必殺ゲージが80%から再開し、次のターン 攻勢 +1。' },
@@ -391,7 +399,7 @@ function makeFighter(charId, upId, downId) {
   return {
     charId, up: upId, down: downId,
     hp, maxHp: hp, kiai: c.kiaiStart != null ? c.kiaiStart : CONFIG.kiaiStart, sp: c.sp.start,
-    guardLocked: false, lockSelf: false, guardStock: 0,   // lockSelf：自分のガードによる連続不可（マリンドッケの権利で解除できる）
+    guardLocked: false, lockSelf: false, lockN: 0, guardStock: 0,   // lockSelf：自分のガードによる連続不可（マリンドッケの権利で解除できる）、lockN：必殺によるガード不可が、このターンのあとも続く数
     chipImmune: 0, toothSeal: 0,   // 削りダメージ無効・内歯の有利補正封じ の残りターン
     lastCmd: null, streak: 0, lastAtk: null, cmdSeal: null,   // lastAtk＝最後に出した上がり/下がり技、cmdSeal＝封印中の技 { cmd, n }
       // 直前に使ったコマンドと、その連続回数
@@ -552,7 +560,7 @@ function outcomeCore(st, acts, ctx) {
     pow: an.pow, parts: an.parts, tie: an.tie,
     type: '', dmg: [0, 0], hit: [false, false], kiaiLoss: [0, 0], kiaiGain: [0, 0],
     regenPenalty: [0, 0], meterFast: [false, false], timeCut: [false, false], spLoss: [0, 0],
-    heal: [0, 0], forceLock: [false, false], buffNext: [null, null], spAfterBonus: [0, 0], spGain: [0, 0], sealSp: [false, false], selfDmg: [0, 0],
+    heal: [0, 0], forceLock: [false, false], lockNext: [0, 0], buffNext: [null, null], spAfterBonus: [0, 0], spGain: [0, 0], sealSp: [false, false], selfDmg: [0, 0],
     guardOk: [false, false], spZero: [false, false], sealCmd: [null, null], chipImmuneNext: [0, 0], kanaNext: [null, null], kanaLeave: [false, false], liar: [false, false], toothSealNext: [0, 0], guardStockGain: [0, 0], slip: [0, 0], slipNext: [null, null], regenBlkNext: [null, null], powCutNext: [null, null], hits: [], notes: [], fx: [], winner: null, diff: Math.abs(an.pow[0] - an.pow[1]),
   };
   const F = st.f;
@@ -585,15 +593,15 @@ function outcomeCore(st, acts, ctx) {
       switch (sp.fx) {
         case 'guardBreak': o.forceLock[j] = true; note(j, '次ターン ガード不可', 1); break;
         case 'heal': o.heal[i] += sp.heal; note(i, `HP +${sp.heal}`); break;
-        case 'fortress': o.buffNext[i] = { takenMul: sp.taken, pow: 0 }; note(i, `次ターン 被ダメージ -${Math.round(Math.abs(1 - sp.taken) * 100)}%`); break;
+        case 'fortress': { const ft = sp.turns || 1, fp = Math.round(Math.abs(1 - sp.taken) * 100); o.buffNext[i] = { takenMul: sp.taken, pow: 0, ...(sp.mul ? { dmgMul: sp.mul } : {}), ...(ft > 1 ? { turns: ft } : {}) }; note(i, ft > 1 ? `被ダメージ -${fp}%（${ft}T）` : `次ターン 被ダメージ -${fp}%`); if (sp.mul) note(i, ft > 1 ? `威力 ×${sp.mul}（${ft}T）` : `次ターン 威力 ×${sp.mul}`); break; }
         case 'shield': o.buffNext[i] = { takenMul: sp.taken, pow: 0, turns: sp.turns }; if (sp.heal) { o.heal[i] += sp.heal; note(i, `HP +${sp.heal}`); } note(i, `被ダメージ -${Math.round(Math.abs(1 - sp.taken) * 100)}%（${sp.turns}T）`); break;
-        case 'tailwind': o.buffNext[i] = { takenMul: 1, pow: sp.powUp, turns: sp.turns || 1 }; note(i, sp.turns > 1 ? `攻勢 +${sp.powUp}（${sp.turns}T）` : `次ターン 攻勢 +${sp.powUp}`); break;
+        case 'tailwind': if (sp.heal) { o.heal[i] += sp.heal; note(i, `HP +${sp.heal}`); } o.buffNext[i] = { takenMul: 1, pow: sp.powUp, turns: sp.turns || 1 }; note(i, sp.turns > 1 ? `攻勢 +${sp.powUp}（${sp.turns}T）` : `次ターン 攻勢 +${sp.powUp}`); break;
         case 'spSteal': o.spLoss[j] += sp.amt; o.spAfterBonus[i] += sp.amt; note(i, `必殺ゲージ +${sp.amt}%`); note(j, `必殺ゲージ -${sp.amt}%`, 1); break;
         case 'spWipe': o.spZero[j] = true; note(j, '必殺ゲージ 0%', 1); break;
         case 'slip': { const sd = Math.max(1, Math.round(F[j].maxHp * sp.slipPct)); o.slipNext[j] = { dmg: sd, n: sp.turns }; note(j, `毎ターン HP -${sd}（最大HPの${Math.round(sp.slipPct * 100)}%・${sp.turns}T）`, 1); break; }
         case 'leech': { const sd = Math.max(1, Math.round(F[j].maxHp * sp.slipPct)); o.slipNext[j] = { dmg: sd, n: sp.turns, heal: sd }; note(j, `毎ターン HP -${sd}（吸収・最大HPの${Math.round(sp.slipPct * 100)}%・${sp.turns}T）`, 1); note(i, `毎ターン HP +${sd}（${sp.turns}T）`); break; }
         case 'drainHp': { const hv = Math.round(o.dmg[j] * sp.ratio); o.heal[i] += hv; note(i, `HP +${hv}`); break; }
-        case 'comboNext': o.buffNext[i] = { takenMul: 1, pow: 0, dmgMul: sp.mul, turns: sp.turns || 1 }; note(i, sp.turns > 1 ? `威力 ×${sp.mul}（${sp.turns}T）` : `次ターン 威力 ×${sp.mul}`); break;
+        case 'comboNext': if (sp.lock) { o.forceLock[j] = true; o.lockNext[j] = sp.lock - 1; note(j, `ガード不可（${sp.lock}T）`, 1); } o.buffNext[i] = { takenMul: 1, pow: 0, dmgMul: sp.mul, turns: sp.turns || 1 }; note(i, sp.turns > 1 ? `威力 ×${sp.mul}（${sp.turns}T）` : `次ターン 威力 ×${sp.mul}`); break;
         case 'sealCmd': {   // 得意技を封印。中央型（得意技なし）には最後に出した上がり/下がり技
           const tj = charOf(F[j]).tooth, aj = acts[j].cmd;
           const cmd = tj !== 'center' ? tj : (aj === 'up' || aj === 'down') ? aj : F[j].lastAtk;
@@ -781,8 +789,10 @@ function applyOutcome(st, acts, o) {
     f.decl = null;   // 原初の王者：必殺を撃った直後でも 0 にする
     if (a.cmd === 'guard' && st.f[i].guardLocked) f.guardStock = Math.max(0, f.guardStock - 1);   // 権利を使ってガードした
     if (a.cmd === 'special' && o.hit[i] && SPECIALS[c.special].fx === 'guardStock') f.guardStock = 1;   // 海神の重圧：命中時に権利を得る（最大1つまで）
-    f.guardLocked = a.cmd === 'guard' || o.forceLock[i];
-    f.lockSelf = a.cmd === 'guard' && !o.forceLock[i];
+    const held = st.f[i].lockN > 0;   // 前のターンまでに受けたガード不可の続き
+    f.lockN = o.lockNext[i] || Math.max(0, (st.f[i].lockN || 0) - 1);
+    f.guardLocked = a.cmd === 'guard' || o.forceLock[i] || held;
+    f.lockSelf = a.cmd === 'guard' && !o.forceLock[i] && !held;
     f.chipImmune = o.chipImmuneNext[i] || Math.max(0, (f.chipImmune || 0) - 1);
     f.toothSeal = o.toothSealNext[i] || Math.max(0, (f.toothSeal || 0) - 1);
     // 次ターン補正：新しい効果があれば上書き、なければ継続ターンを1減らす
