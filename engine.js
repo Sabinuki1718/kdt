@@ -269,7 +269,7 @@ const SKILLS = {
   sokojikara:   { name: '底力の押し潰し', type: 'down', pow: 1, dmg: 17, tag: '高火力', fx: 'comeback', mul: 1.45, gikou: 140, desc: '自分のHP割合が相手より低いと、威力1.45倍。' },
   fumishime:    { name: '硬化突き', type: 'down', pow: 1, dmg: 13, tag: '自己強化', fx: 'brace', taken: 0.8, gikou: 120, desc: '使ったターン、受けるダメージ -20%（打ち負けても軽減）。' },
   agoPress:     { name: '大顎プレス',   type: 'down', pow: 0, dmg: 22, tag: '高火力', gikou: 100, desc: '攻勢値は低いが成功時の威力が高い。' },
-  juuatsu:      { name: '重圧押し込み', type: 'down', pow: 1, dmg: 14, tag: '標準', fx: 'chip', gikou: 100, desc: '競り負けてもダメージを残しやすい。' },
+  juuatsu:      { name: '重圧押し込み', type: 'down', pow: 1, dmg: 14, tag: '標準', fx: 'chip', gikou: 100, desc: '競り負けた時に返すダメージが増える（攻勢差2以内35%、4以内20%、それ以上も10%）。' },
   mikiwameOshi: { name: '見極め押し',   type: 'down', pow: 0, dmg: 10, tag: '標準', fx: 'meterSlow', gikou: 100, desc: '装備しているだけで、どの行動（ガード・必殺も）でも目押しメーターがとてもゆっくり動き、狙った気合をほぼそのまま込められる。そのぶん攻勢・威力はかなり控えめ。' },
   // --- 下がり技：補助 ---
   kaeshi:       { name: '恨み返し',     type: 'down', pow: 2, dmg: 9,  tag: '高火力', fx: 'grudge', mul: 2, gikou: 160, desc: '通常の威力は低いが、前のターンに負けていると威力2倍（ガードされただけなら対象外）。' },
