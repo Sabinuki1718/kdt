@@ -2342,7 +2342,7 @@ const KABU = (() => {
       w.rotation.x = d * Math.PI / 2; pv.position.set(-0.05 * s, 1.5 * s, d * 0.35 * s); pv.scale.setScalar(0.8 * s); pv.rotation.order = 'YXZ'; pv.rotation.y = -d * 0.95; pv.add(w); holder.add(pv); return { pv, d };
     });
     scene.add(holder);
-    return { holder, mixer, horn, wings, t: 0, fly: true };
+    return { holder, mixer, horn, walk, wings, t: 0, fly: true };
   }
   let cur0 = null;
   function frame(dt) {
@@ -2350,58 +2350,104 @@ const KABU = (() => {
     cur.t += dt; cur.mixer.update(dt);
     for (const { pv, d } of cur.wings) { pv.visible = cur.fly; pv.rotation.x = d * -(0.15 + Math.sin(cur.t * 95) * 0.5); }
   }
+  /* ダウン用：動きを止め、脚先の位置を覚えておく。返す関数(沈み具合, 頭の下がり) が、体を沈めても脚先が滑らないように関節を曲げる */
+  function fallRig(k, f) {
+    k.mixer.stopAllAction(); k.holder.updateMatrixWorld(true);
+    const B = {}; k.holder.traverse(o => { if (o.isBone) B[o.name.replace(/[._]/g, '')] = o; });
+    const list = [], q0 = new Map(), pq = new THREE.Quaternion(), dq = new THREE.Quaternion(), a = new V3(), b = new V3(), c = new V3(), Z = new V3(0, 0, 1);
+    for (const n of ['Fore', 'Mid', 'Hind']) for (const d of ['L', 'R']) {
+      const fe = B[n + 'Femur' + d], ti = B[n + 'Tibia' + d], ta = B[n + 'Tarsus' + d]; if (!fe || !ti || !ta) continue;
+      const foot = ta.getWorldPosition(new V3()), out = foot.clone().sub(fe.getWorldPosition(a)); out.y = 0; out.normalize();
+      list.push({ fe, ti, ta, foot, out, tq: ta.getWorldQuaternion(new THREE.Quaternion()) });
+    }
+    for (const L of list) for (const o of [L.fe, L.ti, L.ta]) q0.set(o, o.quaternion.clone());
+    if (B.Head) q0.set(B.Head, B.Head.quaternion.clone());
+    const turn = (o, r) => { o.parent.getWorldQuaternion(pq); o.quaternion.premultiply(pq).premultiply(r).premultiply(pq.invert()); o.updateMatrixWorld(true); };   // ワールドの向きで回す
+    return (sink, head) => {
+      q0.forEach((q, o) => o.quaternion.copy(q)); k.holder.updateMatrixWorld(true);
+      if (B.Head) turn(B.Head, dq.setFromAxisAngle(Z, -f * head));
+      for (const L of list) {
+        c.copy(L.foot).addScaledVector(L.out, 0.12 * sink);   // 脚は少し外へ開く
+        for (let n = 0; n < 8; n++) for (const o of [L.ti, L.fe]) { o.getWorldPosition(a); L.ta.getWorldPosition(b).sub(a).normalize(); turn(o, dq.setFromUnitVectors(b, a.negate().add(c).normalize())); }
+        L.ta.parent.getWorldQuaternion(pq); L.ta.quaternion.copy(pq.invert().multiply(L.tq)); L.ta.updateMatrixWorld(true);
+      }
+    };
+  }
   function reset() { if (!cur) return; scene.remove(cur.holder); cur.mixer.stopAllAction(); cur.wings.forEach(w => w.pv.children[0].material.dispose()); cur = null; }
   /* side＝助けられる側。hit＝身代わりが引き受けたダメージ */
   async function save(side, special, hit) {
     cur0 = await Promise.race([load(), sleep(4000).then(() => null)]);
     const D = beetles[side], A = beetles[1 - side], f = D.facing;
     try {
-      // 1) 攻撃側が迫る：受ける側は身を縮め、音が消える
-      BGM.duck(true, 200, 0.03); shade(0.35);
-      setShot(t => { const h = D.wp(D.head); return [V(h.x - f * (2.2 * D.s + 1.0), h.y + 1.0 * D.s + 0.3, 2.6 * D.s + 1.6 - t * 0.25), V(h.x + f * 1.0, h.y + 0.15, 0)]; }, 12);
-      twPose(D, { crouch: 1, splay: 1.2, head: -0.35, ant: -0.7, jaw: 0.05 }, 0.25, EASE.out);
-      await twPose(A, { off: -0.55, pitch: 0.18, crouch: 0.4, jaw: 0.55 }, special ? 0.45 : 0.35, EASE.io);
-      await sleep(180);
-      SE.whoosh();
-      const lunge = () => twPose(A, { off: 0.3, pitch: 0, crouch: 0, jaw: 0.3 }, 0.16, EASE.in);
-      if (!cur0) { await lunge(); impactFx(contactPt(), 1.4, 'guard'); await banner('カブトムシが身代わりになった！', 'gold', 1500); return; }   // モデルが読み込めない時は文字だけ
-      // 2) カブトムシが後ろの空から飛び込んで、2匹の間に割って入る
-      const s = 0.82, k = cur = make(s), c = contactPt(), hitP = V(c.x + f * 0.1, Math.max(0.15, c.y - 0.75 * s), 0.35), from = V(hitP.x - f * 7.5, 4.6, 4.2), yaw = f > 0 ? 0 : Math.PI;
+      // 1) 攻撃側がゆっくり迫る：受ける側は身を縮めて動けない。音が消える
+      BGM.duck(true, 200, 0.03); shade(0.4);
+      setShot(t => { const h = D.wp(D.head); return [V(h.x - f * (2.2 * D.s + 1.0), h.y + 0.8 * D.s + 0.2, 2.6 * D.s + 1.6 - t * 0.3), V(h.x + f * 1.0, h.y + 0.2, 0)]; }, 12);
+      twPose(D, { crouch: 1, splay: 1.2, head: -0.35, ant: -0.7, jaw: 0.05 }, 0.3, EASE.out);
+      SE.creak(); await twPose(A, { off: -0.55, pitch: 0.24, crouch: 0.2, jaw: 0.6 }, special ? 0.75 : 0.65, EASE.io);
+      await sleep(260);
+      const lunge = (off, d) => twPose(A, { off, pitch: 0, crouch: 0, jaw: 0.3 }, d, EASE.in);
+      if (!cur0) { SE.whoosh(); await lunge(0.3, 0.16); impactFx(contactPt(), 1.4, 'guard'); skWipe(side, '兜すくい', [{ text: 'カブトムシが身代わり' }, { text: `${hit}ダメージを引き受けた` }]); await sleep(1300); return; }   // モデルが読み込めない時は文字だけ
+      // 2) 後ろの空から飛び込んで、2匹の間に割って入る
+      const s = 0.82, k = cur = make(s), c = contactPt(), hitP = V(c.x + f * 0.1, 0.02, 0.35), from = V(hitP.x - f * 7.5, 4.6, 4.2), yaw = f > 0 ? 0 : Math.PI;
       const e = new THREE.Euler(0, 0, 0, 'YXZ'), at = (p, pit, rol, yw) => { k.holder.position.copy(p); k.holder.quaternion.setFromEuler(e.set(rol, yaw + yw, pit)); }, pos = new V3();
-      at(from, -0.4, 0, 0);
-      await wait(0.12); SE.whoosh();
+      at(from, -0.4, 0, 0); SE.whoosh();
       setShot(t => [V(c.x - f * 1.0, 1.7, 6.6 - t * 0.5), V(c.x - f * 0.3, 0.95, 0)], 9);
-      await tw(0.6, p => { pos.copy(from).lerp(hitP, p); pos.y += Math.sin(p * Math.PI) * 0.5; at(pos, -0.4 + 0.55 * p, Math.sin(p * Math.PI) * -0.35 * f, 0); }, EASE.out);
-      // 割って入ったところをアップで：角を振り上げて立ちはだかる
-      banner('カブトムシが助けに来た！', 'gold', 1100); SE.land(); k.fly = false;   // 降り立って羽を畳む
+      await tw(0.62, p => { pos.copy(from).lerp(hitP, p); pos.y += Math.sin(p * Math.PI) * 0.6; at(pos, -0.4 + 0.5 * p, Math.sin(p * Math.PI) * -0.35 * f, 0); }, EASE.in);
+      SE.land(); SE.thud(); shake(0.5); burstDust(hitP, 22, 1.5); k.fly = false;   // 土煙を上げて降り立ち、羽を畳む
+      skWipe(side, '兜すくい', [{ text: 'カブトムシが助けに来た！' }], 2300);
+      if (k.walk) k.walk.fadeOut(0.15);
       if (k.horn) { k.horn.setLoop(THREE.LoopOnce); k.horn.clampWhenFinished = true; k.horn.play(); }
-      setShot(t => [V(hitP.x + f * (2.6 - t * 0.25), hitP.y + 1.0, 3.6 - t * 0.2), V(hitP.x + f * 0.5, hitP.y + 0.95, 0.2)], 12); snapCam();
-      await tw(0.85, p => { pos.copy(hitP); pos.y += Math.sin(p * Math.PI * 2) * 0.05; at(pos, 0.15 + 0.1 * EASE.out(p), 0, 0); }, EASE.lin);
-      setShot(t => [V(c.x - f * 0.6, 1.5, 5.8 - t * 0.4), V(c.x - f * 0.1, 0.95, 0)], 14); snapCam();
-      SE.whoosh(); await lunge();
-      // 3) 直撃を引き受ける
-      BGM.duck(false, 500); shade(0); SE.hit(1.4); SE.thud(); SE.tsuke();
-      const ip = V(c.x + f * 0.9, 0.95, 0.4);
-      if (SPFX) { impactFrame('wi'); fovPunch(special ? 0.12 : 0.08); rumble(0.8, 70); }
-      impactFx(ip, special ? 1.8 : 1.5); burstSparks(ip, special ? 46 : 30, 0xffb54a, 1.6); shake(special ? 1.6 : 1.1); flash(0.45, 180);
-      twPose(A, { off: -0.25, pitch: 0.2 }, 0.2, EASE.out);
-      banner('カブトムシが身代わりになった！', 'gold', 2000);
-      {   // 引き受けたダメージの数字は、カブトムシの上に出す
-        const [x, y] = screenOf(V(hitP.x, hitP.y + 1.9, 0.4)), el = document.createElement('div'); el.className = 'pop big'; el.textContent = String(hit);
-        el.style.left = x + 'px'; el.style.top = Math.max(APP_H * 0.2, y) + 'px'; popLayer.appendChild(el); setTimeout(() => el.remove(), 1200);
-      }
-      await hitStop(special ? 520 : 400);
-      // 4) 弾き飛ばされて、手前の空へ消えていく
-      SE.whoosh();
-      const to = V(hitP.x - f * 6.0, 2.6, 6.5);
-      const away = tw(1.0, p => { pos.copy(hitP).lerp(to, p); pos.y += Math.sin(p * Math.PI) * 2.2; at(pos, 0.15 + p * 5.2, p * 3.6 * f, p * 1.6); }, EASE.lin);
-      await wait(0.45);
-      // 5) 助けられた側が、まだ立っている
-      setShot(t => { const h = D.wp(D.head); return [V(h.x + f * (1.5 * D.s + 0.5), h.y + 0.35 * D.s, 1.9 * D.s + 0.9 - t * 0.12), V(h.x - f * 0.3 * D.s, h.y + 0.05, 0)]; }, 7);
-      await away;
-      SE.land(); burstDust(D.root.position, 12, 1.2);
-      await twPose(D, { crouch: 0, splay: 0.2, head: 0.12, ant: 0.4, jaw: 0.5, pitch: 0.05 }, 0.3, EASE.out);
-      await sleep(700);
+      // 角を振り上げて立ちはだかる（低い位置から見上げる）
+      setShot(t => [V(hitP.x + f * (2.5 - t * 0.3), 0.45, 3.4 - t * 0.25), V(hitP.x + f * 0.45, 0.95, 0.2)], 12); snapCam();
+      await tw(0.95, p => at(hitP, 0.1 + 0.12 * EASE.out(p), 0, 0), EASE.lin);
+      // 3) 直撃を受け止める
+      setShot(t => [V(c.x - f * 0.4, 1.0, 5.0 - t * 0.6), V(c.x + f * 0.1, 0.85, 0)], 14); snapCam();
+      SE.whoosh(); await lunge(0.25, 0.16);
+      shade(0.15); SE.hit(1.3); SE.thud();
+      const ip = V(c.x + f * 0.95, 0.95, 0.4), low = V(hitP.x, 0, hitP.z), back = f * 0.95;
+      if (SPFX) fovPunch(0.07);
+      impactFx(ip, 1.2, 'guard'); burstSparks(ip, 26, 0xffb54a, 1.4); shake(0.9);
+      await hitStop(220);
+      // 踏ん張りながら、じりじりと押し込まれる
+      SE.strain(); let next = 0;
+      twPose(A, { off: 0.62, pitch: -0.06 }, 1.15, EASE.io);
+      await tw(1.15, p => {
+        const q = p * p, j = 0.03 + p * 0.05;
+        pos.set(hitP.x - back * q + (Math.random() - 0.5) * j, 0.02, hitP.z + (Math.random() - 0.5) * j); at(pos, 0.2 - 0.3 * p + (Math.random() - 0.5) * j, (Math.random() - 0.5) * j, 0);
+        if (p >= next) { next += 0.2; burstDust(low.set(pos.x - f * 0.5, 0, pos.z), 5, 0.8); burstSparks(V(pos.x + f * 1.1, 0.95, 0.4), 6, 0xffb54a, 0.7); shake(0.15 + p * 0.25); if (next > 0.5) SE.creak(); }
+      }, EASE.lin);
+      // 4) 力尽きて、弾き飛ばされる
+      const held = pos.clone(), bp = V(held.x + f * 1.0, 0.95, 0.4), down = V(held.x - f * 1.5, 0.02, 2.5);
+      BGM.duck(true, 60, 0.02); SE.hit(1.4); SE.thud(); SE.tsuke();
+      if (SPFX) { fovPunch(special ? 0.14 : 0.1); rumble(0.9, 70); }
+      impactFx(bp, special ? 1.8 : 1.5); burstSparks(bp, special ? 50 : 34, 0xffb54a, 1.7); shake(special ? 1.6 : 1.2); flash(0.4, 180);
+      twPose(A, { off: 0.1, pitch: 0.25, jaw: 0.1 }, 0.25, EASE.out);
+      skWipe(side, '兜すくい', [{ text: 'カブトムシが身代わり' }, { text: `${hit}ダメージを引き受けた` }], 3600);
+      await hitStop(special ? 520 : 420);
+      SE.whoosh(); if (k.horn) k.horn.fadeOut(0.3);
+      setShot(t => [V(down.x + f * 2.0, 1.2, down.z + 3.7 - t * 0.2), V(down.x + f * 0.4, 0.75, down.z - 0.9)], 7);
+      // 低く弾き飛ばされ、足から着地して、よろめきながらこらえる
+      await tw(0.5, p => { pos.copy(held).lerp(down, p); pos.y += Math.sin(p * Math.PI) * 0.55; at(pos, -0.1 + Math.sin(p * Math.PI) * 0.3, Math.sin(p * Math.PI) * -0.2 * f, f * p * 0.35); }, EASE.lin);
+      SE.land(); shake(0.5); burstDust(V(down.x, 0, down.z), 18, 1.4);
+      await tw(0.85, p => at(down, -0.1 * (1 - p) + Math.sin(p * 9) * 0.05 * (1 - p * 0.5), Math.sin(p * 12) * 0.06 * (1 - p * 0.4), f * 0.35), EASE.lin);
+      // 5) ダウン：ヒラタと同じ崩れ方。脚先は地面に残したまま力が抜け、その場に伏せて動かなくなる
+      setShot(t => [V(down.x + f * (1.7 - t * 0.1), 0.95, down.z + 2.9 - t * 0.1), V(down.x + f * 0.15, 0.4, down.z - 0.3)], 12); snapCam();
+      const legs = fallRig(k, f), sink = (q, hd, rol, pit) => { pos.copy(down); pos.y -= q * 0.32; at(pos, pit, rol, f * 0.35); legs(q, hd); };
+      await tw(0.18, p => sink(0.35 * p, 0.15 * p, 0.03 * p, 0.02 * p), EASE.out);
+      await tw(0.34, p => sink(0.35 + 0.65 * p, 0.15 + 0.35 * p, 0.03 + 0.07 * p, 0.02 - 0.08 * p), EASE.in);
+      SE.thud(); SE.land(); shake(0.45); burstDust(V(down.x, 0, down.z), 18, 1.3);
+      await tw(0.22, p => sink(1 - 0.06 * p, 0.5 - 0.04 * p, 0.1, -0.06), EASE.out);
+      await sleep(1000);
+      const d2 = down;
+      // 6) 倒れたカブトムシの向こうで、助けられた側が立ち上がる
+      setShot(t => { const h = D.wp(D.head); return [V(d2.x + f * (2.5 - t * 0.1), 1.35, d2.z + 3.1 - t * 0.35), V(h.x * 0.65 + d2.x * 0.35, 0.45, 0.4)]; }, 10); snapCam();
+      twPose(D, { hyaw: f * -0.45, head: -0.1 }, 0.35, EASE.io); await wait(0.6);   // 一度、倒れた仲間のほうを見る
+      BGM.duck(false, 500); shade(0); SE.strain();
+      twPose(D, { hyaw: 0 }, 0.25, EASE.io);
+      await twPose(D, { crouch: 0, splay: 0.3, head: 0.22, ant: 0.5, jaw: 0.65, pitch: 0.08 }, 0.4, EASE.out);
+      SE.land(); burstDust(D.root.position, 14, 1.3); shake(0.35);
+      await sleep(750);
+      clearShot(); snapCam();
     } finally { shade(0); BGM.duck(false, 400); reset(); }
   }
   return { load, frame, save, reset };
@@ -2495,6 +2541,14 @@ function spFxSplit(o, acts) {   // o.fx を、必殺の効果（発動した側�
   }
   sp.forEach((q, i) => { if (q && q.fx === 'guardStock' && o.hit[i]) spFx[i].items.push({ text: 'ガード権 獲得' }); });
   return rest;
+}
+/* 技巧200の技の演出：必殺の追加効果と同じ大きなワイプで、使った側の端に出す（画面の中央には文字を出さない） */
+function skWipe(i, name, items, ms = 2600) {
+  const box = document.querySelector(`#p${i} .fxw`); if (!box) return;
+  box.querySelectorAll('.spw.sk').forEach(e => e.remove());
+  const el = document.createElement('div'); el.className = 'spw sk'; el.style.animationDuration = ms / 1000 + 's';
+  el.innerHTML = `<div class="h">${name}</div>` + items.map(e => `<div class="l">${e.foe ? '<i>相手</i>' : ''}${e.text}</div>`).join('');
+  box.prepend(el); setTimeout(() => el.remove(), ms);
 }
 function spWipe(i) {
   const w = spFx[i], box = document.querySelector(`#p${i} .fxw`); if (!w || w.shown || !w.items.length || !box) return;
@@ -2640,7 +2694,7 @@ async function animAttack(a, d, kind, opt = {}) {
   if (M.du > 1) burstDust(new V3(c.x, 0, c.z), Math.round(8 * (M.du - 1) * pow + 2), 0.9 + (M.du - 1) * 0.6);
   shake((0.4 + pow * 0.35) * M.sh); flash(M.flash || (0.2 + pow * 0.15), 130);
   { const sk = K.skillOf(st.f[a], kind);   // 起死回生：条件を満たした一撃は、決めの演出を足す
-    if (sk && sk.th != null && st.f[a].hp <= st.f[a].maxHp * sk.th && dmg > 0) { impactFrame('wi'); fovPunch(TIER.fin.fov); rumble(TIER.fin.rumble, 70); SE.tsuke(); SE.thud(); burstSparks(c, 40, 0xc070ff, 1.8); shake(TIER.fin.sh); banner('起死回生！', a === 0 ? 'gold' : 'red', 1100); } }
+    if (sk && sk.th != null && st.f[a].hp <= st.f[a].maxHp * sk.th && dmg > 0) { impactFrame('wi'); fovPunch(TIER.fin.fov); rumble(TIER.fin.rumble, 70); SE.tsuke(); SE.thud(); burstSparks(c, 40, 0xc070ff, 1.8); shake(TIER.fin.sh); skWipe(a, sk.name, [{ text: `威力 ×${sk.mul}` }]); } }
   hits.forEach(h => applyHit(h));
   if (opt.guard === 'through') popup(d, 'ガード貫通', 'txt', 0.5);
   await hitStop((60 + pow * 50) * M.stop);
@@ -6568,7 +6622,7 @@ function snapPoses() { beetles.forEach(b => { Object.assign(b.pose, Beetle.neutr
 /* 気合絞り：相手から金色の気が抜けて、自分へ流れ込む */
 async function stealKiai(i, n) {
   const A = beetles[i], D = beetles[1 - i];
-  banner('気合を全部奪った！', i === 0 ? 'gold' : 'red', 1300); SE.charge && SE.charge(); shake(0.4);
+  skWipe(i, '気合絞り', [{ text: `気合 +${n}` }, { text: `気合 -${n}`, foe: true }]); SE.charge && SE.charge(); shake(0.4);
   twPose(D, { crouch: 1, splay: 1.3, head: -0.4, ant: -0.7 }, 0.3, EASE.out); twPose(A, { crouch: 0, head: 0.15, jaw: 0.5 }, 0.3, EASE.out);
   const a0 = disp.kiai[i], d0 = disp.kiai[1 - i];
   for (let k = 0; k < 8; k++) {
@@ -6583,7 +6637,7 @@ async function animOutcome(o, acts) {
   spPlayed = false;
   const hitsBy = (from, role) => o.hits.filter(h => h.from === from && (!role || h.role === role));
   const w = o.winner, l = w == null ? null : 1 - w;
-  const restFx = spFxSplit(o, acts);
+  const restFx = spFxSplit(o, acts).filter(e => e.text !== 'カブトムシが身代わり');   // 身代わりは演出の中で大きなワイプに出す
   // 必殺同士の激突で打ち負けた側に「空振り」の演出があれば、勝った側の必殺の前に見せる（狂戦士の双牙）
   const missFirst = async () => { if (l != null && acts[l] && acts[l].cmd === 'special' && SP_MISS.has(CH[beetles[l].charId].special)) { await animSpecial(l, { hits: [], miss: true }); clearShot(); snapPoses(); } };
   const kb = o.kabuto && o.type !== 'mashDraw' ? o.kabuto.indexOf(true) : -1;   // 兜すくい：カブトムシが代わりに受ける側
@@ -6614,7 +6668,9 @@ async function animOutcome(o, acts) {
   }
   for (let i = 0; i < 2; i++) {   // 気合絞り：ガードした相手の気合を全部奪う
     const sk = K.skillOf(st.f[i], acts[i].cmd); if (!sk || sk.fx !== 'guardSteal' || acts[1 - i].cmd !== 'guard' || !(o.kiaiGain[i] > 0)) continue;
-    await stealKiai(i, o.kiaiGain[i]);
+    const m = (o.fx.find(e => e.to === 1 - i && /^気合 -\d+$/.test(e.text) && o.fx.some(g => g.to === i && g.text === e.text.replace('-', '+'))) || { text: '-' + o.kiaiGain[i] }).text.replace(/^.*-/, '');
+    await stealKiai(i, +m);
+    for (const [to, text] of [[i, `気合 +${m}`], [1 - i, `気合 -${m}`]]) { const x = restFx.findIndex(e => e.to === to && e.text === text); if (x >= 0) restFx.splice(x, 1); }   // 大きなワイプで見せたので、繰り返さない
   }
   spWipe(0); spWipe(1);   // 必殺の追加効果は、発動した側に大きく
   restFx.forEach((e, k) => setTimeout(() => wipe(e.to, e.text, e.bad), k * 160));   // そのほかの効果は左右のワイプで表示
