@@ -1311,7 +1311,7 @@ body.lp #tutHint { top: 92px; width: min(420px, 56%); padding: 5px 8px 5px 5px; 
 window.KDT_IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (window.THREE && (KDT_IOS || /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent))) THREE.ImageBitmapLoader = THREE.TextureLoader;
 </script>
-<script src="engine.js?v=21"></script>
+<script src="engine.js?v=22"></script>
 <script>
 (() => {
 'use strict';
@@ -1867,7 +1867,7 @@ function sizeClass(id) { const r = CH[id].rating; return r >= 180 ? 'large' : r 
 function buildBeetles(c0, c1) {
   const order = ['small', 'mid', 'large'], cls = order[Math.max(order.indexOf(sizeClass(c0)), order.indexOf(sizeClass(c1)))];
   camZoom = CAM_CLASS[cls];
-  beetles.forEach(b => b.dispose()); KANA.reset();
+  beetles.forEach(b => b.dispose()); KANA.reset(); KABU.reset();
   beetles = [new Beetle(c0, 0), new Beetle(c1, 1)];
   const gap = 0.12;
   const x0 = -(beetles[0].reach + gap / 2), x1 = beetles[1].reach + gap / 2;
@@ -2317,6 +2317,95 @@ const KANA = (() => {
   function reset() { for (const key in on) { scene.remove(on[key].holder); on[key].mixer.stopAllAction(); delete on[key]; } }
   return { frame, sync, say, reset };
 })();
+/* 兜すくい：HPが0になる技を受ける瞬間に、カブトムシが飛び込んで代わりに受ける */
+const KABU = (() => {
+  let gp = null, cur = null;
+  const load = () => gp || (gp = new Promise((res, rej) => {
+    if (!gltfLoader) return rej(new Error('no loader'));
+    gltfLoader.load('models/kabuto.json', g => {
+      g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material; addSilSwitch(m); m.envMapIntensity = 0.9; if (TEX_MAX) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) shrinkTex(m[k]); });
+      res(g);
+    }, undefined, rej);
+  }).catch(() => { gp = null; return null; }));
+  let wingG = null;
+  function make(s) {
+    const m = THREE.SkeletonUtils.clone(cur0.scene), holder = new THREE.Group(), inner = new THREE.Group();
+    m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    inner.add(m); inner.scale.setScalar(43.8 * s); inner.rotation.y = Math.PI / 2;   // 頭（+Z）を体の前（+X）へ
+    holder.add(inner);
+    const mixer = new THREE.AnimationMixer(m), clip = n => { const c = cur0.animations.find(a => a.name === n); return c && mixer.clipAction(c); };
+    const walk = clip('Walk'), horn = clip('HornLift');
+    if (walk) { walk.timeScale = 2.2; walk.play(); }   // 脚をばたつかせながら飛んでくる
+    if (!wingG) { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.bezierCurveTo(0.35, 0.5, 0.5, 1.6, 0.15, 2.3); sh.bezierCurveTo(-0.3, 2.5, -0.75, 1.5, -0.45, 0.5); sh.lineTo(0, 0); wingG = new THREE.ShapeGeometry(sh, 10); }
+    const wings = [1, -1].map(d => {   // 羽ばたく後翅（半透明）
+      const pv = new THREE.Group(), w = new THREE.Mesh(wingG, new THREE.MeshBasicMaterial({ color: 0xe8c890, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
+      w.rotation.x = d * Math.PI / 2; pv.position.set(-0.05 * s, 1.5 * s, d * 0.35 * s); pv.scale.setScalar(0.8 * s); pv.rotation.order = 'YXZ'; pv.rotation.y = -d * 0.95; pv.add(w); holder.add(pv); return { pv, d };
+    });
+    scene.add(holder);
+    return { holder, mixer, horn, wings, t: 0, fly: true };
+  }
+  let cur0 = null;
+  function frame(dt) {
+    if (!cur) return;
+    cur.t += dt; cur.mixer.update(dt);
+    for (const { pv, d } of cur.wings) { pv.visible = cur.fly; pv.rotation.x = d * -(0.15 + Math.sin(cur.t * 95) * 0.5); }
+  }
+  function reset() { if (!cur) return; scene.remove(cur.holder); cur.mixer.stopAllAction(); cur.wings.forEach(w => w.pv.children[0].material.dispose()); cur = null; }
+  /* side＝助けられる側。hit＝身代わりが引き受けたダメージ */
+  async function save(side, special, hit) {
+    cur0 = await Promise.race([load(), sleep(4000).then(() => null)]);
+    const D = beetles[side], A = beetles[1 - side], f = D.facing;
+    try {
+      // 1) 攻撃側が迫る：受ける側は身を縮め、音が消える
+      BGM.duck(true, 200, 0.03); shade(0.35);
+      setShot(t => { const h = D.wp(D.head); return [V(h.x - f * (2.2 * D.s + 1.0), h.y + 1.0 * D.s + 0.3, 2.6 * D.s + 1.6 - t * 0.25), V(h.x + f * 1.0, h.y + 0.15, 0)]; }, 12);
+      twPose(D, { crouch: 1, splay: 1.2, head: -0.35, ant: -0.7, jaw: 0.05 }, 0.25, EASE.out);
+      await twPose(A, { off: -0.55, pitch: 0.18, crouch: 0.4, jaw: 0.55 }, special ? 0.45 : 0.35, EASE.io);
+      await sleep(180);
+      SE.whoosh();
+      const lunge = () => twPose(A, { off: 0.3, pitch: 0, crouch: 0, jaw: 0.3 }, 0.16, EASE.in);
+      if (!cur0) { await lunge(); impactFx(contactPt(), 1.4, 'guard'); await banner('カブトムシが身代わりになった！', 'gold', 1500); return; }   // モデルが読み込めない時は文字だけ
+      // 2) カブトムシが後ろの空から飛び込んで、2匹の間に割って入る
+      const s = 0.82, k = cur = make(s), c = contactPt(), hitP = V(c.x + f * 0.1, Math.max(0.15, c.y - 0.75 * s), 0.35), from = V(hitP.x - f * 7.5, 4.6, 4.2), yaw = f > 0 ? 0 : Math.PI;
+      const e = new THREE.Euler(0, 0, 0, 'YXZ'), at = (p, pit, rol, yw) => { k.holder.position.copy(p); k.holder.quaternion.setFromEuler(e.set(rol, yaw + yw, pit)); }, pos = new V3();
+      at(from, -0.4, 0, 0);
+      await wait(0.12); SE.whoosh();
+      setShot(t => [V(c.x - f * 1.0, 1.7, 6.6 - t * 0.5), V(c.x - f * 0.3, 0.95, 0)], 9);
+      await tw(0.6, p => { pos.copy(from).lerp(hitP, p); pos.y += Math.sin(p * Math.PI) * 0.5; at(pos, -0.4 + 0.55 * p, Math.sin(p * Math.PI) * -0.35 * f, 0); }, EASE.out);
+      // 割って入ったところをアップで：角を振り上げて立ちはだかる
+      banner('カブトムシが助けに来た！', 'gold', 1100); SE.land(); k.fly = false;   // 降り立って羽を畳む
+      if (k.horn) { k.horn.setLoop(THREE.LoopOnce); k.horn.clampWhenFinished = true; k.horn.play(); }
+      setShot(t => [V(hitP.x + f * (2.6 - t * 0.25), hitP.y + 1.0, 3.6 - t * 0.2), V(hitP.x + f * 0.5, hitP.y + 0.95, 0.2)], 12); snapCam();
+      await tw(0.85, p => { pos.copy(hitP); pos.y += Math.sin(p * Math.PI * 2) * 0.05; at(pos, 0.15 + 0.1 * EASE.out(p), 0, 0); }, EASE.lin);
+      setShot(t => [V(c.x - f * 0.6, 1.5, 5.8 - t * 0.4), V(c.x - f * 0.1, 0.95, 0)], 14); snapCam();
+      SE.whoosh(); await lunge();
+      // 3) 直撃を引き受ける
+      BGM.duck(false, 500); shade(0); SE.hit(1.4); SE.thud(); SE.tsuke();
+      const ip = V(c.x + f * 0.9, 0.95, 0.4);
+      if (SPFX) { impactFrame('wi'); fovPunch(special ? 0.12 : 0.08); rumble(0.8, 70); }
+      impactFx(ip, special ? 1.8 : 1.5); burstSparks(ip, special ? 46 : 30, 0xffb54a, 1.6); shake(special ? 1.6 : 1.1); flash(0.45, 180);
+      twPose(A, { off: -0.25, pitch: 0.2 }, 0.2, EASE.out);
+      banner('カブトムシが身代わりになった！', 'gold', 2000);
+      {   // 引き受けたダメージの数字は、カブトムシの上に出す
+        const [x, y] = screenOf(V(hitP.x, hitP.y + 1.9, 0.4)), el = document.createElement('div'); el.className = 'pop big'; el.textContent = String(hit);
+        el.style.left = x + 'px'; el.style.top = Math.max(APP_H * 0.2, y) + 'px'; popLayer.appendChild(el); setTimeout(() => el.remove(), 1200);
+      }
+      await hitStop(special ? 520 : 400);
+      // 4) 弾き飛ばされて、手前の空へ消えていく
+      SE.whoosh();
+      const to = V(hitP.x - f * 6.0, 2.6, 6.5);
+      const away = tw(1.0, p => { pos.copy(hitP).lerp(to, p); pos.y += Math.sin(p * Math.PI) * 2.2; at(pos, 0.15 + p * 5.2, p * 3.6 * f, p * 1.6); }, EASE.lin);
+      await wait(0.45);
+      // 5) 助けられた側が、まだ立っている
+      setShot(t => { const h = D.wp(D.head); return [V(h.x + f * (1.5 * D.s + 0.5), h.y + 0.35 * D.s, 1.9 * D.s + 0.9 - t * 0.12), V(h.x - f * 0.3 * D.s, h.y + 0.05, 0)]; }, 7);
+      await away;
+      SE.land(); burstDust(D.root.position, 12, 1.2);
+      await twPose(D, { crouch: 0, splay: 0.2, head: 0.12, ant: 0.4, jaw: 0.5, pitch: 0.05 }, 0.3, EASE.out);
+      await sleep(700);
+    } finally { shade(0); BGM.duck(false, 400); reset(); }
+  }
+  return { load, frame, save, reset };
+})();
 const declLabel = d => `${K.CMD_LABEL[d.cmd]}・気合${d.kiai}`;
 
 const clock = new THREE.Clock();
@@ -2375,7 +2464,7 @@ function loop() {
   if (VIEWER_SCREENS.has(curScreen)) { viewer.frame(dt); return; }   // 選択画面中は背景の描画を止めて観察台だけ描く
   renderer.render(scene, camera);
   if (tutModels.on) tutModels.frame(dt);
-  KANA.frame(sdt);
+  KANA.frame(sdt); KABU.frame(sdt);
 }
 
 /* =====================================================================
@@ -2391,7 +2480,7 @@ function wipe(side, text, bad) {
 }
 /* 必殺の追加効果のワイプ：発動した側にまとめて大きく出す。演出の途中で出したものは、最後に繰り返さない */
 let spFx = [null, null];
-const FX_NOT_SP = /^宣言|（(傷|吸収)・残り|（吸収）$|^気合回復 -1（残り|^削りダメージ 無効$|^被ダメージ -\d+%$/;   // 必殺と関係ない効果（前のターンからの続き、装備やカナブンの効果）
+const FX_NOT_SP = /^宣言|（(傷|吸収)・残り|（吸収）$|^気合回復 -1（残り|^削りダメージ 無効$|^カブトムシが身代わり$|^被ダメージ -\d+%$/;   // 必殺と関係ない効果（前のターンからの続き、装備やカナブンの効果）
 function spFxSplit(o, acts) {   // o.fx を、必殺の効果（発動した側ごと）とそれ以外に分ける
   const sp = [0, 1].map(i => acts[i] && acts[i].cmd === 'special' ? SPC[CH[beetles[i].charId].special] : null), rest = [];
   const l = o.winner == null ? null : 1 - o.winner, both = sp[0] && sp[1];
@@ -2502,7 +2591,7 @@ const MOTION = {
   memai:         { m: 'throw', spd: 1.2,  stop: 0.9, h: 1.0, col: 0xffffff, sp: 1.6, du: 0.9, sh: 0.9, wind: 0.8, flash: 0.55 },
   kokuu:         { m: 'throw', spd: 1.25, stop: 1.0, h: 1.1, col: 0xb8e8ff, sp: 1.0, du: 1.1, sh: 1.0, wind: 0.6 },
   midoriSenkoku: { m: 'throw', spd: 1.1,  stop: 1.0, h: 1.05, col: 0x8fe8b0, sp: 1.2, du: 1.0, sh: 1.0, wind: 0.9 },
-  ikigire:       { m: 'throw', spd: 1.0,  stop: 1.1, h: 1.0, col: 0xffe24a, sp: 1.1, du: 1.0, sh: 1.0, wind: 1.1 },
+  kabutoSukui:   { m: 'lift', spd: 1.1,  stop: 1.1, h: 1.15, col: 0xff9a3a, sp: 1.1, du: 1.0, sh: 1.0, wind: 1.1 },
 };
 // 雄たけび（勝利ポーズ）の頭の反り：大アゴが短い小型〜中型ほど控えめに（反らしすぎると首が折れたように見える）。足りない分は体を起こして補う
 function roarAng(B) { const L = CH[B.charId].model.mandLen, head = Math.max(0.3, Math.min(0.85, 0.3 + (L - 0.85) * 1.2)); return { head, pitch: 0.22 + (0.85 - head) * 0.25 }; }
@@ -2550,6 +2639,8 @@ async function animAttack(a, d, kind, opt = {}) {
   burstSparks(c, Math.round(10 * pow * M.sp), M.col, pow * (0.7 + 0.3 * M.sp));
   if (M.du > 1) burstDust(new V3(c.x, 0, c.z), Math.round(8 * (M.du - 1) * pow + 2), 0.9 + (M.du - 1) * 0.6);
   shake((0.4 + pow * 0.35) * M.sh); flash(M.flash || (0.2 + pow * 0.15), 130);
+  { const sk = K.skillOf(st.f[a], kind);   // 起死回生：条件を満たした一撃は、決めの演出を足す
+    if (sk && sk.th != null && st.f[a].hp <= st.f[a].maxHp * sk.th && dmg > 0) { impactFrame('wi'); fovPunch(TIER.fin.fov); rumble(TIER.fin.rumble, 70); SE.tsuke(); SE.thud(); burstSparks(c, 40, 0xc070ff, 1.8); shake(TIER.fin.sh); banner('起死回生！', a === 0 ? 'gold' : 'red', 1100); } }
   hits.forEach(h => applyHit(h));
   if (opt.guard === 'through') popup(d, 'ガード貫通', 'txt', 0.5);
   await hitStop((60 + pow * 50) * M.stop);
@@ -6474,6 +6565,20 @@ async function animStandoff() {
 
 // 必殺技の後：カメラを切り替えた瞬間に、両者を定位置の姿勢へ戻す（画面上でスッと戻る動きは見せない）
 function snapPoses() { beetles.forEach(b => { Object.assign(b.pose, Beetle.neutral()); if (b.rig) b.rig.planted = false; b.update(0); }); }
+/* 気合絞り：相手から金色の気が抜けて、自分へ流れ込む */
+async function stealKiai(i, n) {
+  const A = beetles[i], D = beetles[1 - i];
+  banner('気合を全部奪った！', i === 0 ? 'gold' : 'red', 1300); SE.charge && SE.charge(); shake(0.4);
+  twPose(D, { crouch: 1, splay: 1.3, head: -0.4, ant: -0.7 }, 0.3, EASE.out); twPose(A, { crouch: 0, head: 0.15, jaw: 0.5 }, 0.3, EASE.out);
+  const a0 = disp.kiai[i], d0 = disp.kiai[1 - i];
+  for (let k = 0; k < 8; k++) {
+    if (SPFX) trail(D.wp(D.head).add(V(0, (Math.random() - 0.3) * 0.7, (Math.random() - 0.5) * 0.9)), A.wp(A.head), 0xffe24a, 0.05, 0.55);
+    burstSparks(A.wp(A.head), 5, 0xffe24a, 0.6);
+    disp.kiai[1 - i] = Math.round(d0 * (1 - (k + 1) / 8)); disp.kiai[i] = Math.min(C.kiaiMax, Math.round(a0 + n * (k + 1) / 8)); renderHUD();
+    await sleep(70);
+  }
+  flash(0.25, 200); await sleep(350);
+}
 async function animOutcome(o, acts) {
   spPlayed = false;
   const hitsBy = (from, role) => o.hits.filter(h => h.from === from && (!role || h.role === role));
@@ -6481,7 +6586,14 @@ async function animOutcome(o, acts) {
   const restFx = spFxSplit(o, acts);
   // 必殺同士の激突で打ち負けた側に「空振り」の演出があれば、勝った側の必殺の前に見せる（狂戦士の双牙）
   const missFirst = async () => { if (l != null && acts[l] && acts[l].cmd === 'special' && SP_MISS.has(CH[beetles[l].charId].special)) { await animSpecial(l, { hits: [], miss: true }); clearShot(); snapPoses(); } };
-  switch (o.type) {
+  const kb = o.kabuto && o.type !== 'mashDraw' ? o.kabuto.indexOf(true) : -1;   // 兜すくい：カブトムシが代わりに受ける側
+  if (kb >= 0) {
+    const a = 1 - kb, sp = acts[a].cmd === 'special';
+    if (sp) { await missFirst(); await specialIntro(a, true); }
+    else if (acts[kb].cmd === 'guard') animGuardPose(kb);
+    else await animClash(hitsBy(kb, 'chip'), a);
+    await KABU.save(kb, sp, o.saved[kb]);
+  } else switch (o.type) {
     case 'standoff': await animStandoff(); break;
     case 'guardOk': await animAttack(l, w, acts[l].cmd, { guard: 'ok', hits: hitsBy(l) }); break;
     case 'guardThrough': await animAttack(w, l, acts[w].cmd, { guard: 'through', hits: hitsBy(w) }); break;
@@ -6492,12 +6604,17 @@ async function animOutcome(o, acts) {
       break;
     case 'mashDraw': {
       await animClash([], 0);
-      o.hits.forEach(h => applyHit(h)); impactFx(contactPt(), 1.2); shake(0.8); await hitStop(100);
+      o.hits.forEach(h => { if (!(o.kabuto && o.kabuto[h.to])) applyHit(h); }); impactFx(contactPt(), 1.2); shake(0.8); await hitStop(100);
       await Promise.all(beetles.map(b => twPose(b, { off: -0.5, pitch: 0.3 }, 0.25, EASE.out)));
+      for (const i of [0, 1]) if (o.kabuto && o.kabuto[i]) await KABU.save(i, false, o.saved[i]);
       break;
     }
     case 'specialHit': await missFirst(); await animSpecial(w, { hits: hitsBy(w), crush: !!o.crushed }); break;
     case 'specialGuarded': await animSpecial(l, { hits: hitsBy(l), guarded: true }); popup(w, 'ガード成功', 'txt'); banner('必殺を受け止めた！', 'blue', 1000); break;
+  }
+  for (let i = 0; i < 2; i++) {   // 気合絞り：ガードした相手の気合を全部奪う
+    const sk = K.skillOf(st.f[i], acts[i].cmd); if (!sk || sk.fx !== 'guardSteal' || acts[1 - i].cmd !== 'guard' || !(o.kiaiGain[i] > 0)) continue;
+    await stealKiai(i, o.kiaiGain[i]);
   }
   spWipe(0); spWipe(1);   // 必殺の追加効果は、発動した側に大きく
   restFx.forEach((e, k) => setTimeout(() => wipe(e.to, e.text, e.bad), k * 160));   // そのほかの効果は左右のワイプで表示
@@ -6558,7 +6675,7 @@ function maxDamage(a) {
   let mx = 0;
   for (const ca of ac) for (const cd of dc) {
     const acts = []; acts[a] = { cmd: ca, kiai: A.kiai }; acts[d] = { cmd: cd, kiai: 0 };
-    try { const s = JSON.parse(JSON.stringify(st)), an = K.analyze(s, acts), o = K.outcome(s, acts, an.tie ? { tieWinner: a } : {}); mx = Math.max(mx, o.dmg[d] || 0); } catch (e) { }
+    try { const s = JSON.parse(JSON.stringify(st)), an = K.analyze(s, acts), o = K.outcome(s, acts, an.tie ? { tieWinner: a } : {}); mx = Math.max(mx, (o.dmg[d] || 0) + (o.saved ? o.saved[d] : 0)); } catch (e) { }
   }
   return mx;
 }
@@ -6604,6 +6721,8 @@ function renderHUD() {
     if (f.slip && f.slip.n > 0) chips += `<span class="chip db">毎ターン HP -${f.slip.dmg}${f.slip.heal ? '（吸収・' : '（'}残り${f.slip.n}T）</span>`;
     if (f.powCut) chips += `<span class="chip db">攻勢${f.powCut.min}以上の技 攻勢 ${f.powCut.pow}（残り${f.powCut.n}T）</span>`;
     if (f.regenBlk > 0) chips += `<span class="chip db">気合回復 -1（残り${f.regenBlk}T）</span>`;
+    if (f.kabuto > 0) chips += '<span class="chip bf">カブトムシ 身代わり（残り1回）</span>';
+    { const ds = SK[f.down]; if (ds.th != null && f.hp <= f.maxHp * ds.th) chips += `<span class="chip spr">${ds.name} 威力 ×${ds.mul}</span>`; }
     const kb = f.charId === 'goto' ? ' blue' : '';
     if (f.kanaU > 0) chips += `<span class="chip kana${kb}">宣告（残り${f.kanaU}T）</span>` + (f.decl ? `<span class="chip spr">宣言：${declLabel(f.decl)}</span>` : '');
     if (f.kanaG > 0) chips += `<span class="chip kana${kb}">加護（残り${f.kanaG}T）</span>`;
@@ -6615,8 +6734,8 @@ function renderHUD() {
         pr.classList.toggle('out', i === 1);
         pr.style.width = (w / f.maxHp * 100) + '%';
         pr.style.left = (i === 0 ? (hp - w) / f.maxHp : 1 - hp / f.maxHp) * 100 + '%';   // 相手側のゲージは右から減る
-        chips = (i === 0 ? `<span class="chip pd${ko ? ' ko' : ''}">最大被ダメージ ${d}${ko ? '（倒される危険）' : ''}</span>`
-          : `<span class="chip po${ko ? ' ko' : ''}">最大与ダメージ ${d}${ko ? '（倒せる）' : ''}</span>`) + chips;
+        chips = (i === 0 ? `<span class="chip pd${ko ? ' ko' : ''}">最大被ダメージ ${d}${ko ? (f.kabuto > 0 ? '（身代わりで耐える）' : '（倒される危険）') : ''}</span>`
+          : `<span class="chip po${ko ? ' ko' : ''}">最大与ダメージ ${d}${ko ? (f.kabuto > 0 ? '（身代わりで耐えられる）' : '（倒せる）') : ''}</span>`) + chips;
       }
     }
     p.querySelector('.chips').innerHTML = chips;
@@ -7308,7 +7427,8 @@ async function startMatchBody(rematch, my) {
   document.body.classList.toggle('tut-on', !!tutCtx);
   const useKana = st.f.some(f => /^midori/.test(f.up) || /^midori/.test(f.down));   // カナブンを呼ぶ技があれば先に読み込む
   $('#loading').hidden = false;   // モデルの読み込み中は反応が見えるように
-  try { await preloadBeetles([setup.char, other, ...(useKana ? ['kanabun'] : [])]); } finally { $('#loading').hidden = true; }
+  const useKabu = st.f.some(f => f.kabuto > 0);
+  try { await Promise.all([useKabu ? KABU.load() : null, preloadBeetles([setup.char, other, ...(useKana ? ['kanabun'] : [])])]); } finally { $('#loading').hidden = true; }
   buildBeetles(setup.char, other);
   turnLog = []; $('#log').innerHTML = '';
   showScreen(null); camera.clearViewOffset();
@@ -8316,8 +8436,8 @@ const SK_TIPS = {   // 技図鑑：平田博士の解説（f=顔、say=ひとこ
   funbari: { f: 'relief', say: '当てれば自分のHPが戻る。殴り合いながら息を整えられる技じゃな。', bug: '体力型。もともと多いHPがさらに減りにくくなる。', plan: '長い勝負に持ち込んで、じわじわ差を付ける持久戦。' },
   sakiyomi: { f: 'idea', say: '相手の下がり技を読んで合わせる技じゃ。読みが当たれば攻勢がぐんと上がって、まず打ち負けんぞ。', bug: '内歯下がりの大型が相手のとき。下がり技を主力にする格上に立ち向かいたい虫。', plan: '相手の得意技が下がり技なら、ここぞという場面で合わせて競り勝つ。' },
   naraku: { f: 'surprise', say: '威力は下がり技でいちばんじゃ。ただし攻勢は低く、次のターンはガードが使えん。まさに大勝負の技じゃのう。', bug: '戦闘力120以下で、気合をたくさん積める虫。', plan: '相手の気合が尽きたターンに、一発逆転を狙う。使った次のターンの守りも考えておくのじゃぞ。' },
-  gekirin: { f: 'serious', say: '戦闘力100の虫だけが持てる逆転の技じゃ。HPの割合で負けておれば威力が上がるぞ。', bug: '戦闘力100の虫。格上相手ではたいてい条件を満たせる。', plan: '格上に削られながら、要所で大きく取り返す戦い方。' },
-  kiaiShibori: { f: 'think', say: '当てれば相手の気合を直接減らせる。続けて使うと効き目が落ちるから、間をあけて使うのじゃ。', bug: '戦闘力100の虫。気合の量で勝負したい虫。', plan: '相手が気合を溜めてきたところで当てて、大技を出させない。' },
+  gekirin: { f: 'serious', say: '戦闘力100の虫だけが持てる、逆転の技じゃ。HPが30%以下まで追い込まれると、威力が3倍になるぞ。', bug: '戦闘力100の虫。兜すくいと一緒に装備すれば、追い込まれてからもう一度攻める機会を作れる。', plan: 'HPが30%を切るまで耐え、相手が仕留めにきたところへ、気合を込めて一発で取り返す。' },
+  kiaiShibori: { f: 'think', say: '相手がガードしたら、残った気合を根こそぎ奪う技じゃ。攻勢は低いから、まともに打ち合うと負けやすいぞ。', bug: '戦闘力100の虫。奪った気合で、次のターンに一気に攻められる。', plan: '必殺をちらつかせて、相手にガードさせたところへ当てる。気合を溜め込んだ相手ほど効く。' },
   ugachi: { f: 'idea', say: 'ガードの上から削れる珍しい技じゃ。守りを固める相手には、これがよく効くぞ。', bug: '内歯上がりの虫。攻勢で勝ちやすく、ガードも誘いやすい。', plan: 'ガードの多い相手や、HPの多い体力型を相手にするとき。' },
   oshiage: { f: 'explain', say: '攻勢がとても高く、ガードされても相手の次の攻勢を下げられる。主導権を握る技じゃな。', bug: '火力をもう片方の技や必殺に任せられる虫。', plan: 'ガードを誘ってから、次のターンに下がり技で大きく削る二段構え。' },
   tekkeKachiage: { f: 'smile', say: '攻勢が高くて打ち負けにくい、頼れる上がり技じゃ。困ったらこれでよいぞ。', bug: 'どの虫にも合う。内歯上がりならさらに安定する。', plan: '競り合いに勝って、手堅く流れを保つ戦い方。' },
@@ -8336,7 +8456,7 @@ const SK_TIPS = {   // 技図鑑：平田博士の解説（f=顔、say=ひとこ
   hissatsuKasoku: { f: 'joy', say: '当てるたびに必殺ゲージが大きく伸びる。必殺を軸に戦うなら、まずこれじゃな。', bug: '必殺技が強力な虫。戦闘力140以下なら持てるぞ。', plan: '必殺を早く構えて、相手にガードを強いる戦い方。' },
   kokuu: { f: 'wink', say: '気合をほとんど使わずに高い攻勢を出せる。相手の読みを外す、小型ならではの技じゃよ。', bug: '戦闘力100の虫。気合を温存したい虫。', plan: 'この技で気合を溜め、次のターンにもう片方の技へ大きく積む。' },
   midoriSenkoku: { f: 'guide', say: 'カナブンの前で、次の行動を宣言してから戦う技じゃ。宣言通りなら威力は倍、嘘をついて負ければ手痛い罰がある。度胸と読みの技じゃのう。', bug: '戦闘力120以下の小型。読み合いに自信がある人の虫。', plan: '正直に宣言して押し通すか、嘘で裏をかくか。相手との心理戦を楽しみたいときに。' },
-  ikigire: { f: 'think', say: '攻勢が高く、当てれば相手の気合の戻りが鈍くなる。戦闘力100の虫だけが持てる技じゃ。', bug: '戦闘力100の気合型。気合の差で格上に食らいつける。', plan: '当て続けて相手を息切れさせ、気合の量で押し勝つ戦い方。' },
+  kabutoSukui: { f: 'smile', say: 'ピンチになると、カブトムシが助けに来てくれる技じゃ。倒される一撃を、1試合に1回だけ代わりに受けてくれるぞ。……ヒラタのほうが強いがの。', bug: '戦闘力100の虫。HPの低さを補える。HPが減るほど強い起死回生と相性がよい。', plan: '攻勢の高さで打ち勝ちながら戦い、倒されるはずの一撃をしのいで反撃する。削りや傷のダメージでは助けに来ないから注意じゃ。' },
 };
 function renderSkillZukan() {
   $('#zTabs').innerHTML = [['all', 'すべて'], ['down', '下がり技'], ['up', '上がり技']].map(([k, n]) => `<button type="button" class="tab ${skTab === k ? 'sel' : ''}" data-k="${k}">${n}</button>`).join('');

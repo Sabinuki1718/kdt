@@ -4,7 +4,7 @@
 'use strict';
 
 const CONFIG = {
-  ruleVer: 21,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
+  ruleVer: 22,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
   kiaiMax: 10,
   kiaiStart: 4,
   turnTime: 15,          // 秒
@@ -45,7 +45,7 @@ const CONFIG = {
   kanaDeclDmg: 2,        // 金蚉の宣告：宣言通りに出した時の威力倍率
   kanaLieTaken: 1.3,     // 金蚉の宣告：嘘をついて負けた時の被ダメージ倍率（さらに気合 -1）
   kanaMash: 1.5,         // 金蚉の加護：競り合いの連打の重み
-  ai: { kiaiValue: 2.1, defW: 1.05, killBonus: 260, guardLockCost: -5 /* 負の値＝ガードを選びやすくする（CPUのガード率 約2割） */, specialCost: 9, holdValue: 0.12, killHold: 0.45 /* 温存型の必殺（魁）：ガードを誘って次のターンに撃つ価値 */, baitValue: 0.5, holdDecay: 0.35, guardPrior: 0.5,
+  ai: { kiaiValue: 2.1, defW: 1.05, killBonus: 260, kabutoPop: 60, kabutoLose: 200 /* 兜すくい：カブトムシの身代わりを、使わせる価値／使わされる損 */, guardLockCost: -5 /* 負の値＝ガードを選びやすくする（CPUのガード率 約2割） */, specialCost: 9, holdValue: 0.12, killHold: 0.45 /* 温存型の必殺（魁）：ガードを誘って次のターンに撃つ価値 */, baitValue: 0.5, holdDecay: 0.35, guardPrior: 0.5,
         oppKiaiMu: 0.55, oppKiaiSigma: 1.9, histPrior: 3, transPrior: 1.5, kiaiPrior: 3, bluff: 0.25, declTrust: 0.67, temp: { easy: 7, normal: 3.2, hard: 1.6 } },
 };
 
@@ -285,8 +285,8 @@ const SKILLS = {
   // --- テクニカル（技巧180・200）：相手の行動を読んで刺す ---
   sakiyomi:     { name: '先読み崩し',   type: 'down', pow: 1, dmg: 13, tag: '自己強化', fx: 'readDown', amt: 3, gikou: 160, desc: '相手が下がり技を出していたら、攻勢値 +3。' },
   naraku:       { name: '奈落落とし',   type: 'down', pow: 0, dmg: 30, tag: '高火力', fx: 'selfLock', gikou: 180, desc: '攻勢は低いが、威力がとても高い。使った次のターン、ガードを使えない。' },
-  gekirin:      { name: '起死回生',   type: 'down', pow: 2, dmg: 13, tag: '高火力', fx: 'comeback', gikou: 200, desc: '自分のHP割合が相手より低いと、威力1.5倍。' },
-  kiaiShibori:  { name: '気合絞り',     type: 'down', pow: 2, dmg: 12, tag: '妨害', fx: 'drain1', amt: 2, gikou: 200, desc: '命中時、相手の残り気合 -2（連続で使うと -1、3回目以降は 0）。' },
+  gekirin:      { name: '起死回生',   type: 'down', pow: 2, dmg: 13, tag: '高火力', fx: 'comeback', th: 0.3, mul: 3, gikou: 200, desc: '自分のHPが30%以下だと、威力3倍。' },
+  kiaiShibori:  { name: '気合絞り',     type: 'down', pow: 1, dmg: 17, tag: '対ガード', fx: 'guardSteal', gikou: 200, desc: '相手がガードしていたら、相手の気合を全部奪う。' },
   // --- 上がり技：シンプル高性能 ---
   ugachi:       { name: '穿ち上げ',     type: 'up',   pow: 3, dmg: 6, piercePct: 0.15, tag: '対ガード', fx: 'guardPierce', gikou: 120, desc: '通常の威力はとても低いが、相手がガードしていたら、防御の上から相手の最大HPの15%のダメージを与える。' },
   oshiage:      { name: '押し上げ返し', type: 'up',   pow: 4, dmg: 5,  tag: '対ガード', guardPush: 2, gikou: 120, desc: '攻勢値が高く威力は低い。相手がガードしていたら（受け止められても、破っても）、相手の次ターンの攻勢値 -2。' },
@@ -306,7 +306,7 @@ const SKILLS = {
   hissatsuKasoku:{ name: '気迫の瞬撃', type: 'up',   pow: 3, dmg: 9,  tag: '自己強化', fx: 'spBoost', gikou: 160, desc: '命中時、自分の必殺ゲージ +20%。' },
   kokuu:        { name: '虚空すくい',   type: 'up',   pow: 2, dmg: 9,  tag: '自己強化', fx: 'lowKiai', gikou: 200, desc: '投入気合が1以下なら攻勢値 +3。少ない気合で読みを外す。' },
   midoriSenkoku:{ name: '金蚉の宣告',   type: 'up',   pow: 3, dmg: 12, tag: '自己強化', fx: 'kanaDeclare', turns: 3, gikou: 180, desc: '命中時、カナブンを呼ぶ（3ターン）。いる間は毎ターン、行動と気合を宣言してから選ぶ。宣言通りなら与えるダメージ ×2。嘘をついて負けると、受けるダメージ +30%・気合 -1、カナブンも去る（ガードされただけなら罰なし）。' },
-  ikigire:      { name: '気合切らせ',     type: 'up',   pow: 3, dmg: 9,  tag: '妨害', fx: 'regenBlock', gikou: 200, desc: '命中した次ターン、相手の気合自然回復 -1。' },
+  kabutoSukui:  { name: '兜すくい',     type: 'up',   pow: 4, dmg: 8,  tag: '自己強化', fx: 'kabuto', gikou: 200, desc: '装備していると1試合に1回だけ、HPが0になる技をカブトムシが代わりに受ける（削り・効果ダメージでは発動しない）。' },
 };
 
 /* 必殺：dmg は合計威力。何回に分けて当てるか（連撃数）は演出側（index.html の SP_W）で決める。name=技名、ruby=読み。
@@ -410,6 +410,7 @@ function makeFighter(charId, upId, downId) {
     slip: null,   // 毎ターンの終わりに失うHP { dmg, n＝残りターン, heal＝吸い取った相手の回復量（吸収のときだけ） }（公開情報）
     powCut: null, // 技そのものの攻勢が min 以上の技の攻勢を pow だけ下げる { min, pow, n＝残りターン }（公開情報）
     regenBlk: 0,  // 気合の自然回復 -1 が続く残りターン（このターンの分は含まない）（公開情報）
+    kabuto: SKILLS[upId] && SKILLS[upId].fx === 'kabuto' ? 1 : 0,   // 兜すくい：カブトムシが身代わりになれる残り回数（公開情報）
     kanaU: 0, kanaG: 0, decl: null, declObs: { n: 0, h: 0 },   // カナブン（宣告・加護）の残りターン、今ターンの宣言、宣言を守った回数（公開情報）
     buff: { takenMul: 1, pow: 0 },   // 必殺の固有効果による次ターンの補正（公開情報）
     stats: { specials: 0, dealt: 0 },
@@ -500,7 +501,7 @@ function chipRatio(sk, diff) {
 /* 技のダメージ（適性倍率・連続使用減衰込み） */
 function atkDamage(f, cmd, diff, opp, oa) {
   const sk = skillOf(f, cmd);
-  let comeback = sk.fx === 'comeback' && opp && f.hp / f.maxHp < opp.hp / opp.maxHp ? (sk.mul || 1.5) : 1;
+  let comeback = sk.fx === 'comeback' && (sk.th != null ? f.hp <= f.maxHp * sk.th : opp && f.hp / f.maxHp < opp.hp / opp.maxHp) ? (sk.mul || 1.5) : 1;   // th あり＝自分のHPの割合だけで決まる（起死回生）
   if (sk.fx === 'grudge' && f.lostLast) comeback = sk.mul;
   const bm = f.buff && f.buff.dmgMul ? f.buff.dmgMul : 1;
   return Math.round(sk.dmg * charOf(f).atk * CONFIG.dmgScale * toothMod(f, cmd).dmg * streakMul(streakFor(f, cmd)) * comeback * bm
@@ -551,7 +552,32 @@ function outcome(st, acts, ctx) {
     o.kiaiLoss[i] += 1; o.kanaLeave[i] = true;
     { const t = `宣言破り 被ダメージ +${Math.round((k - 1) * 100)}%・気合 -1`; o.fx.push({ to: i, text: t, bad: true }); o.notes.push(`${bshort(F[i])}：${t}`); }
   }
+  guardSteal(st, acts, o); kabutoGuard(st, o);
   return o;
+}
+/* 気合絞り：ガードした相手の気合（ガードに込めた分の残りと、ガード成功の返還）を全部奪う */
+function guardSteal(st, acts, o) {
+  for (let i = 0; i < 2; i++) {
+    const j = 1 - i, sk = skillOf(st.f[i], acts[i].cmd);
+    if (!sk || sk.fx !== 'guardSteal' || acts[j].cmd !== 'guard') continue;
+    const n = clamp(st.f[j].kiai - kiaiCost(st.f[j], acts[j]) - o.kiaiLoss[j] + o.kiaiGain[j], 0, CONFIG.kiaiMax);
+    if (n <= 0) continue;
+    o.kiaiLoss[j] += n; o.kiaiGain[i] += n;
+    o.fx.push({ to: i, text: `気合 +${n}`, bad: false }, { to: j, text: `気合 -${n}`, bad: true });
+    o.notes.push(`${bshort(st.f[i])}：気合 +${n}`, `${bshort(st.f[j])}：気合 -${n}`);
+  }
+}
+/* 兜すくい：相手の技（通常攻撃・必殺技）をまともに受けてHPが0になるなら、1回だけカブトムシが代わりに受ける。
+   削りダメージ、ガードで受け止めた必殺から通る分、傷などの効果ダメージでは発動しない */
+function kabutoGuard(st, o) {
+  for (let i = 0; i < 2; i++) {
+    const f = st.f[i]; if (!(f.kabuto > 0) || o.guardOk[i]) continue;
+    const hs = o.hits.filter(h => h.to === i && h.role === 'main'), d = hs.reduce((a, h) => a + h.dmg, 0);
+    if (!d || f.hp - d > 0) continue;
+    if (o.slip[i] && Math.min(f.maxHp, f.hp + o.heal[i]) - o.slip[i] <= 0) continue;   // 身代わりになっても、同じターンの傷で倒れるなら出てこない
+    o.kabuto[i] = true; o.saved[i] = d; o.dmg[i] -= d; hs.forEach(h => { h.dmg = 0; });
+    o.fx.push({ to: i, text: 'カブトムシが身代わり', bad: false }); o.notes.push(`${bshort(f)}：カブトムシが身代わり`);
+  }
 }
 function outcomeCore(st, acts, ctx) {
   ctx = ctx || {};
@@ -561,7 +587,7 @@ function outcomeCore(st, acts, ctx) {
     type: '', dmg: [0, 0], hit: [false, false], kiaiLoss: [0, 0], kiaiGain: [0, 0],
     regenPenalty: [0, 0], meterFast: [false, false], timeCut: [false, false], spLoss: [0, 0],
     heal: [0, 0], forceLock: [false, false], lockNext: [0, 0], buffNext: [null, null], spAfterBonus: [0, 0], spGain: [0, 0], sealSp: [false, false], selfDmg: [0, 0],
-    guardOk: [false, false], spZero: [false, false], sealCmd: [null, null], chipImmuneNext: [0, 0], kanaNext: [null, null], kanaLeave: [false, false], liar: [false, false], toothSealNext: [0, 0], guardStockGain: [0, 0], slip: [0, 0], slipNext: [null, null], regenBlkNext: [null, null], powCutNext: [null, null], hits: [], notes: [], fx: [], winner: null, diff: Math.abs(an.pow[0] - an.pow[1]),
+    guardOk: [false, false], spZero: [false, false], sealCmd: [null, null], chipImmuneNext: [0, 0], kanaNext: [null, null], kanaLeave: [false, false], liar: [false, false], toothSealNext: [0, 0], guardStockGain: [0, 0], slip: [0, 0], slipNext: [null, null], regenBlkNext: [null, null], kabuto: [false, false], saved: [0, 0], powCutNext: [null, null], hits: [], notes: [], fx: [], winner: null, diff: Math.abs(an.pow[0] - an.pow[1]),
   };
   const F = st.f;
   // 効果の通知：画面のワイプ（o.fx）とログ（o.notes）の両方に載せる。文言は「項目 ±値」。bad＝受けた側に不利な効果
@@ -768,6 +794,7 @@ function applyOutcome(st, acts, o) {
     f.regenBlk = o.regenBlkNext[i] != null ? o.regenBlkNext[i] : Math.max(0, (st.f[i].regenBlk || 0) - 1);
     f.spSealed = o.sealSp[i] ? +o.sealSp[i] : Math.max(0, (f.spSealed | 0) - 1);   // 必殺封印の残りターン
     f.cmdSeal = o.sealCmd[i] ? { ...o.sealCmd[i] } : f.cmdSeal && f.cmdSeal.n > 1 ? { cmd: f.cmdSeal.cmd, n: f.cmdSeal.n - 1 } : null;   // 技封印の残りターン
+    if (o.kabuto[i]) f.kabuto = Math.max(0, f.kabuto - 1);
     if (a.cmd === 'up' || a.cmd === 'down') f.lastAtk = a.cmd;
     f.stats.dealt += o.dmg[1 - i];
     // 必殺ゲージ
@@ -896,6 +923,7 @@ function evalOne(st, i, o, myAct) {
   let u = dealt - taken * A.defW;
   if (dealt >= op.hp) u += A.killBonus;
   if (taken >= me.hp) u -= A.killBonus;
+  if (o.kabuto[j]) u += A.kabutoPop; if (o.kabuto[i]) u -= A.kabutoLose;   // 身代わりを使わせた／使わされた
   const myK = clamp(me.kiai - kiaiCost(me, myAct) - o.kiaiLoss[i] + o.kiaiGain[i], 0, CONFIG.kiaiMax);
   const myNext = Math.min(CONFIG.kiaiMax, myK + Math.max(1, regenOf(me) - o.regenPenalty[i]));
   const opK = clamp(op.kiai - o.kiaiLoss[j] + o.kiaiGain[j], 0, CONFIG.kiaiMax);
