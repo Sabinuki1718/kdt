@@ -4,7 +4,7 @@
 'use strict';
 
 const CONFIG = {
-  ruleVer: 22,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
+  ruleVer: 23,             // 対戦ルールの版。数値や処理を変えたら上げる（kdt_master.json と同じ値に）。通信対戦は同じ版どうしだけ
   kiaiMax: 10,
   kiaiStart: 4,
   turnTime: 15,          // 秒
@@ -306,7 +306,7 @@ const SKILLS = {
   hissatsuKasoku:{ name: '気迫の瞬撃', type: 'up',   pow: 3, dmg: 9,  tag: '自己強化', fx: 'spBoost', gikou: 160, desc: '命中時、自分の必殺ゲージ +20%。' },
   kokuu:        { name: '虚空すくい',   type: 'up',   pow: 2, dmg: 9,  tag: '自己強化', fx: 'lowKiai', gikou: 200, desc: '投入気合が1以下なら攻勢値 +3。少ない気合で読みを外す。' },
   midoriSenkoku:{ name: '金蚉の宣告',   type: 'up',   pow: 3, dmg: 12, tag: '自己強化', fx: 'kanaDeclare', turns: 3, gikou: 180, desc: '命中時、カナブンを呼ぶ（3ターン）。いる間は毎ターン、行動と気合を宣言してから選ぶ。宣言通りなら与えるダメージ ×2。嘘をついて負けると、受けるダメージ +30%・気合 -1、カナブンも去る（ガードされただけなら罰なし）。' },
-  kabutoSukui:  { name: '兜すくい',     type: 'up',   pow: 4, dmg: 8,  tag: '自己強化', fx: 'kabuto', gikou: 200, desc: '装備していると1試合に1回だけ、HPが0になる技をカブトムシが代わりに受ける（削り・効果ダメージでは発動しない）。' },
+  kabutoSukui:  { name: '兜すくい',     type: 'up',   pow: 3, dmg: 8,  tag: '自己強化', fx: 'kabuto', gikou: 200, desc: '装備していると1試合に1回だけ、HPが0になる技をカブトムシが代わりに受ける（削り・効果ダメージでは発動しない）。' },
 };
 
 /* 必殺：dmg は合計威力。何回に分けて当てるか（連撃数）は演出側（index.html の SP_W）で決める。name=技名、ruby=読み。

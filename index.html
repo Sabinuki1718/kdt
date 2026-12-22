@@ -1311,7 +1311,7 @@ body.lp #tutHint { top: 92px; width: min(420px, 56%); padding: 5px 8px 5px 5px; 
 window.KDT_IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (window.THREE && (KDT_IOS || /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent))) THREE.ImageBitmapLoader = THREE.TextureLoader;
 </script>
-<script src="engine.js?v=22"></script>
+<script src="engine.js?v=23"></script>
 <script>
 (() => {
 'use strict';
@@ -8456,7 +8456,7 @@ const SK_TIPS = {   // 技図鑑：平田博士の解説（f=顔、say=ひとこ
   hissatsuKasoku: { f: 'joy', say: '当てるたびに必殺ゲージが大きく伸びる。必殺を軸に戦うなら、まずこれじゃな。', bug: '必殺技が強力な虫。戦闘力140以下なら持てるぞ。', plan: '必殺を早く構えて、相手にガードを強いる戦い方。' },
   kokuu: { f: 'wink', say: '気合をほとんど使わずに高い攻勢を出せる。相手の読みを外す、小型ならではの技じゃよ。', bug: '戦闘力100の虫。気合を温存したい虫。', plan: 'この技で気合を溜め、次のターンにもう片方の技へ大きく積む。' },
   midoriSenkoku: { f: 'guide', say: 'カナブンの前で、次の行動を宣言してから戦う技じゃ。宣言通りなら威力は倍、嘘をついて負ければ手痛い罰がある。度胸と読みの技じゃのう。', bug: '戦闘力120以下の小型。読み合いに自信がある人の虫。', plan: '正直に宣言して押し通すか、嘘で裏をかくか。相手との心理戦を楽しみたいときに。' },
-  kabutoSukui: { f: 'smile', say: 'ピンチになると、カブトムシが助けに来てくれる技じゃ。倒される一撃を、1試合に1回だけ代わりに受けてくれるぞ。……ヒラタのほうが強いがの。', bug: '戦闘力100の虫。HPの低さを補える。HPが減るほど強い起死回生と相性がよい。', plan: '攻勢の高さで打ち勝ちながら戦い、倒されるはずの一撃をしのいで反撃する。削りや傷のダメージでは助けに来ないから注意じゃ。' },
+  kabutoSukui: { f: 'smile', say: 'ピンチになると、カブトムシが助けに来てくれる技じゃ。倒される一撃を、1試合に1回だけ代わりに受けてくれるぞ。……ヒラタのほうが強いがの。', bug: '戦闘力100の虫。HPの低さを補える。HPが減るほど強い起死回生と相性がよい。', plan: '攻勢3で押し合いながら戦い、倒されるはずの一撃をしのいで反撃する。削りや傷のダメージでは助けに来ないから注意じゃ。' },
 };
 function renderSkillZukan() {
   $('#zTabs').innerHTML = [['all', 'すべて'], ['down', '下がり技'], ['up', '上がり技']].map(([k, n]) => `<button type="button" class="tab ${skTab === k ? 'sel' : ''}" data-k="${k}">${n}</button>`).join('');
